@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -17,6 +18,19 @@ import { getLocations, getSports, resolveExplorePath, searchCourts } from "@/lib
 export async function generateStaticParams() {
   const locations = await getLocations();
   return locations.filter((l) => l.depth === 0).map((city) => ({ path: [city.slug] }));
+}
+
+export async function generateMetadata(props: PageProps<"/explore/[...path]">): Promise<Metadata> {
+  const { path } = await props.params;
+  const match = await resolveExplorePath(path.map((p) => p.toLowerCase()));
+  if (!match) return { title: "Not found", robots: { index: false } };
+  const place = match.area ? `${match.area.name}, ${match.city.name}` : match.city.name;
+  const what = match.sport ? `${match.sport.name} courts` : "Sports courts";
+  return {
+    title: `${what} in ${place}`,
+    description: `Find and book ${what.toLowerCase()} in ${place}. Compare prices, ratings and live availability on Courtly.`,
+    alternates: { canonical: `/explore/${path.join("/").toLowerCase()}` },
+  };
 }
 
 export default function ExplorePage(props: PageProps<"/explore/[...path]">) {

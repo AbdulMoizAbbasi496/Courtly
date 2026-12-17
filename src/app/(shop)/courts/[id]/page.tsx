@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -7,6 +8,7 @@ import { DetailSkeleton } from "@/components/skeletons";
 import { getCourt, getCourtReviews } from "@/lib/data/catalog";
 import { formatDate, formatPrice, formatRating } from "@/lib/format";
 import { parseId } from "@/lib/ids";
+import { absoluteUrl } from "@/lib/site";
 import { SlotGrid } from "./_components/slot-grid";
 
 /**
@@ -18,6 +20,20 @@ import { SlotGrid } from "./_components/slot-grid";
  * 3. Reviews: streamed at request time inside their own <Suspense>, so the
  *    rest of the page is shown first.
  */
+export async function generateMetadata(props: PageProps<"/courts/[id]">): Promise<Metadata> {
+  const id = parseId((await props.params).id);
+  const court = id === null ? null : await getCourt(id);
+  if (!court) return { title: "Court not found", robots: { index: false } };
+  const title = `${court.title} at ${court.venueName}, ${court.locationName}`;
+  const description = `Book ${court.sportName.toLowerCase()} at ${court.venueName}, ${court.locationName}, ${court.cityName}. From ${formatPrice(court.pricePaisa)} per hour. See live slots and book online.`;
+  return {
+    title,
+    description,
+    alternates: { canonical: `/courts/${court.id}` },
+    openGraph: { title, description, url: `/courts/${court.id}`, type: "website" },
+  };
+}
+
 export default function CourtPage(props: PageProps<"/courts/[id]">) {
   return (
     <Suspense fallback={<DetailSkeleton />}>
@@ -38,6 +54,26 @@ async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params"
 
   return (
     <article className="flex flex-col gap-8">
+      <script
+        type="application/ld+json"
+        // JSON-LD for rich results; "<" escaped so data cannot close the script tag.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "SportsActivityLocation",
+            name: `${court.title} - ${court.venueName}`,
+            description: court.description,
+            url: absoluteUrl(`/courts/${court.id}`),
+            sport: court.sportName,
+            address: { "@type": "PostalAddress", streetAddress: court.venueAddress, addressLocality: court.cityName, addressCountry: "PK" },
+            ...(court.venuePhone && { telephone: court.venuePhone }),
+            priceRange: formatPrice(court.pricePaisa),
+            ...(court.avgRating != null && {
+              aggregateRating: { "@type": "AggregateRating", ratingValue: Number(court.avgRating.toFixed(1)), reviewCount: court.reviewCount },
+            }),
+          }).replace(/</g, "\\u003c"),
+        }}
+      />
       <nav aria-label="Breadcrumb" className="text-sm text-zinc-600">
         <ol className="flex flex-wrap gap-1">
           <li>
