@@ -106,3 +106,27 @@ partial unique index `booking_slots(slot_id) WHERE released_at IS NULL` is a dat
 backstop: even with a bug in step 2, Postgres rejects a second active booking of a slot (error
 23505, shown to the user as "just booked by someone else"). Cancelling sets `released_at` and
 frees the slot, so it can be booked again without deleting history.
+
+### Concurrency test result
+
+`node scripts/concurrency-test.mts 10`: 10 players book the same slot at the same moment, each
+on its own database connection. Result: **booked=1, rejected=9**, one active booking on the slot.
+The script removes its own test booking afterwards.
+
+Finding: a first run with 20 parallel transactions through the **transaction pooler**
+(port 6543) failed with `ECHECKOUTTIMEOUT`: every waiting transaction holds one of the free
+tier's few server connections while it waits for the row lock. That is why the booking
+transaction is kept very short: lock, check, three writes, commit, with no network calls in
+between. A busier production system would add a per-slot advisory lock or a queue in front.
+
+## Route Handlers (Section 6)
+
+| Route | Method | Purpose | Caching |
+| --- | --- | --- | --- |
+| `/api/courts` | GET | JSON search with the same filters as `/courts` | `s-maxage=60, stale-while-revalidate=300` + `"use cache"` |
+| `/api/courts/[id]/slots` | GET | Live availability for the slot grid | `no-store` |
+| `/api/revalidate` | POST | On-demand revalidation by tag (Bearer secret) | n/a |
+| `/api/health` | GET | Uptime check with DB round-trip time | `no-store` |
+
+Mutations from the UI use Server Actions, not Route Handlers. Route Handlers are for outside
+callers (monitors, scripts, a future mobile app).
