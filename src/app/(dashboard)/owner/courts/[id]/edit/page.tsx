@@ -1,10 +1,11 @@
 import { Suspense } from "react";
+import { DetailSkeleton } from "@/components/skeletons";
 import { Placeholder } from "@/components/placeholder";
 
 // Step 8 adds the ownership check: owners can only edit their own courts.
 export default function EditCourtPage(props: PageProps<"/owner/courts/[id]/edit">) {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading court…</p>}>
+    <Suspense fallback={<DetailSkeleton />}>
       <EditCourt params={props.params} />
     </Suspense>
   );

@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CourtGridSkeleton } from "@/components/skeletons";
 import { Placeholder } from "@/components/placeholder";
 
 // Catch-all location browsing: /explore/lahore, /explore/lahore/dha,
@@ -6,7 +7,7 @@ import { Placeholder } from "@/components/placeholder";
 // generateStaticParams, deeper paths generated on first request.
 export default function ExplorePage(props: PageProps<"/explore/[...path]">) {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
+    <Suspense fallback={<CourtGridSkeleton />}>
       <ExploreContent params={props.params} />
     </Suspense>
   );

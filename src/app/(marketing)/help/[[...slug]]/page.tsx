@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { ArticleSkeleton } from "@/components/skeletons";
 import {
   getArticle,
   getArticlesForTopic,
@@ -23,7 +24,7 @@ export function generateStaticParams() {
 
 export default function HelpPage(props: PageProps<"/help/[[...slug]]">) {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading help…</p>}>
+    <Suspense fallback={<ArticleSkeleton />}>
       <HelpContent params={props.params} />
     </Suspense>
   );
