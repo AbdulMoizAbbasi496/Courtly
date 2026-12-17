@@ -1,36 +1,84 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Courtly
 
-## Getting Started
+Courtly is a multi-vendor booking marketplace for padel, futsal, indoor cricket and badminton courts.
+Players find courts by city, area and sport, see live slot availability and book a slot; venue owners
+manage courts and bookings; an admin approves venues and moderates reviews.
 
-First, run the development server:
+Built for the CSC337 Advanced Web Technologies lab terminal (the CampusMart brief, mapped to court
+booking). See [ROADMAP.md](ROADMAP.md) for the build plan and [docs/](docs/) for report material.
+
+- **Deployed URL:** _added in Step 14_
+
+## Tech stack
+
+Next.js 16 (App Router, TypeScript strict, Cache Components) · Tailwind CSS v4 · PostgreSQL on
+Supabase · Drizzle ORM · Vercel.
+
+## Setup
+
+Requirements: Node.js 20.12 or newer (developed on Node 24), npm, and a free Supabase project.
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+cp .env.example .env.local      # then fill in the values (see below)
+npm run db:migrate              # create tables in Supabase
+npm run db:seed                 # load demo data (empties the tables first)
+npm run dev                     # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Environment variables
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Variable | Where it comes from | Public? |
+| --- | --- | --- |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` locally, the deployed URL in production | Yes |
+| `DATABASE_URL` | Supabase → Connect → Transaction pooler (port 6543) | No |
+| `DIRECT_URL` | Supabase → Connect → Session pooler (port 5432) | No |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → API → Project URL | Yes |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API keys → service_role | No |
+| `SESSION_SECRET` | Any long random string | No |
+| `REVALIDATE_SECRET` | Any long random string | No |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Replace `[YOUR-PASSWORD]` in both database URLs with the database password. Use the pooler URLs, not
+"Direct connection" (that one is IPv6-only).
 
-## Learn More
+## Demo data
 
-To learn more about Next.js, take a look at the following resources:
+`npm run db:seed` loads (about one minute over the network):
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+| Table | Rows |
+| --- | --- |
+| Locations (3 cities, 18 areas) | 21 |
+| Sports | 4 |
+| Users (1 admin, 50 owners, 449 players) | 500 |
+| Venues | 50 |
+| Courts | 2,000 |
+| Slots (7 days back to 7 days ahead) | ~246,000 |
+| Bookings / booking slots | 5,000 / ~5,900 |
+| Reviews | ~770 |
+| Favourites | ~1,350 |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Demo accounts
 
-## Deploy on Vercel
+All seeded accounts share the test password `Courtly123!` (override with `SEED_DEMO_PASSWORD`).
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+| Role | Email |
+| --- | --- |
+| Admin | `admin@courtly.test` |
+| Venue owner | `owner@courtly.test` |
+| Player | `player@courtly.test` |
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Development server (Turbopack) |
+| `npm run build` / `npm start` | Production build / serve |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | Generate route types, then `tsc --noEmit` |
+| `npm run db:generate` | Generate a SQL migration from `src/db/schema.ts` |
+| `npm run db:migrate` | Apply migrations (uses `DIRECT_URL`) |
+| `npm run db:seed` | Empty and re-seed the database |
+
+## Tests
+
+_Added in Step 16 (Vitest unit tests, Playwright end-to-end in GitHub Actions)._
