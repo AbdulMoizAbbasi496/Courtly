@@ -18,7 +18,14 @@ import { deleteObjectByUrl, MAX_IMAGE_BYTES, MAX_IMAGES_PER_COURT, sniffImageTyp
  * 3. scopes writes to the owner's own venue in SQL,
  * 4. invalidates the affected cache tags.
  */
-export type FormState = { ok?: string; error?: string; fieldErrors?: Record<string, string[] | undefined> } | undefined;
+export type FormState =
+  | { ok?: string; error?: string; fieldErrors?: Record<string, string[] | undefined>; values?: Record<string, string> }
+  | undefined;
+
+/** What the owner typed, so a form can be refilled after a validation error (React resets forms after an action). */
+function typed(formData: FormData): Record<string, string> {
+  return Object.fromEntries([...formData].filter(([k, v]) => typeof v === "string" && !k.startsWith("$")) as [string, string][]);
+}
 
 const slugify = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "").slice(0, 60);
 const hour = z.coerce.number().int();
@@ -39,11 +46,11 @@ export async function createVenue(_prev: FormState, formData: FormData): Promise
   const session = await requireSession(["owner"], "/owner/dashboard");
   if (await getOwnerVenue(session.userId)) return { error: "You already have a venue" };
   const parsed = venueSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values: typed(formData) };
   const v = parsed.data;
 
   const [area] = await db.execute<{ slug: string }>(sql`select slug from locations where id = ${v.locationId} and depth = 1`);
-  if (!area) return { fieldErrors: { locationId: ["Choose an area"] } };
+  if (!area) return { fieldErrors: { locationId: ["Choose an area"] }, values: typed(formData) };
   const base = slugify(`${v.name} ${area.slug}`);
   // Slug must be unique; add a short suffix on collision.
   const [row] = await db.execute<{ slug: string }>(sql`
@@ -73,7 +80,7 @@ export async function saveCourt(_prev: FormState, formData: FormData): Promise<F
   const venue = await getOwnerVenue(session.userId);
   if (!venue) return { error: "Create your venue first" };
   const parsed = courtSchema.safeParse(Object.fromEntries([...formData].filter(([, v]) => v !== "")));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors };
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, values: typed(formData) };
   const c = parsed.data;
   const status = c.publish ? "published" : "draft";
 
@@ -98,7 +105,7 @@ export async function saveCourt(_prev: FormState, formData: FormData): Promise<F
   }
   courtChanged(courtId, venue.slug);
   if (!c.id) redirect(`/owner/courts/${courtId}/edit?created=1`);
-  return { ok: "Saved" };
+  return { ok: "Saved", values: typed(formData) };
 }
 
 export async function setCourtStatus(courtId: number, status: "draft" | "published") {

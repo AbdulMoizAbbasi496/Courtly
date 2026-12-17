@@ -32,7 +32,7 @@ async function Booking({ params, searchParams }: Pick<PageProps<"/account/bookin
 
   return (
     <div className="flex max-w-2xl flex-col gap-6">
-      {isNew && (
+      {isNew && booking.status === "reserved" && (
         <p role="status" className="rounded-md bg-emerald-50 p-3 text-sm text-emerald-800">
           Booked! Your slot is reserved. The venue will confirm it shortly.
         </p>

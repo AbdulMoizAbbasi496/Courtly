@@ -11,17 +11,18 @@ const hours = Array.from({ length: 25 }, (_, h) => ({ value: h, label: h === 24 
 export function VenueForm({ areas }: { areas: Option[] }) {
   const [state, action] = useActionState<FormState, FormData>(createVenue, undefined);
   const e = state?.fieldErrors;
+  const v = state?.values ?? {};
   return (
     <form action={action} className="flex max-w-xl flex-col gap-4">
       <FormMessage state={state} />
-      <TextField name="name" label="Venue name" required errors={e?.name} />
-      <SelectField name="locationId" label="Area" options={[{ value: "", label: "Choose an area" }, ...areas]} errors={e?.locationId} />
-      <TextField name="address" label="Address" required errors={e?.address} />
-      <TextField name="phone" label="Phone" type="tel" errors={e?.phone} />
-      <TextArea name="description" label="Description" errors={e?.description} />
+      <TextField name="name" label="Venue name" required errors={e?.name} defaultValue={v.name} />
+      <SelectField name="locationId" label="Area" options={[{ value: "", label: "Choose an area" }, ...areas]} errors={e?.locationId} defaultValue={v.locationId ?? ""} />
+      <TextField name="address" label="Address" required errors={e?.address} defaultValue={v.address} />
+      <TextField name="phone" label="Phone" type="tel" errors={e?.phone} defaultValue={v.phone} />
+      <TextArea name="description" label="Description" errors={e?.description} defaultValue={v.description} />
       <div className="grid grid-cols-2 gap-3">
-        <SelectField name="opensAt" label="Opens (weekdays)" defaultValue={16} options={hours.slice(0, 24)} errors={e?.opensAt} />
-        <SelectField name="closesAt" label="Closes" defaultValue={24} options={hours.slice(1)} errors={e?.closesAt} />
+        <SelectField name="opensAt" label="Opens (weekdays)" defaultValue={v.opensAt ?? 16} options={hours.slice(0, 24)} errors={e?.opensAt} />
+        <SelectField name="closesAt" label="Closes" defaultValue={v.closesAt ?? 24} options={hours.slice(1)} errors={e?.closesAt} />
       </div>
       <SubmitButton>Submit for approval</SubmitButton>
     </form>
@@ -36,19 +37,22 @@ export type CourtFormValues = {
 export function CourtForm({ sports, initial }: { sports: Option[]; initial: CourtFormValues }) {
   const [state, action] = useActionState<FormState, FormData>(saveCourt, undefined);
   const e = state?.fieldErrors;
+  // After a submit, refill from what was sent (React resets the form); otherwise use the saved values.
+  const v = state?.values;
+  const val = <K extends keyof CourtFormValues>(k: K, field = k as string) => (v ? (v[field] ?? "") : initial[k]);
   return (
     <form action={action} className="flex max-w-xl flex-col gap-4">
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
       <FormMessage state={state} />
-      <TextField name="title" label="Title" defaultValue={initial.title} required errors={e?.title} hint='For example "Padel Court 1 (Indoor)"' />
-      <SelectField name="sportId" label="Sport" defaultValue={initial.sportId} options={[{ value: "", label: "Choose a sport" }, ...sports]} errors={e?.sportId} />
-      <TextField name="price" label="Price per slot (Rs, off-peak)" type="number" min={100} step={100} defaultValue={initial.price} errors={e?.price} hint="Peak hours (after 7 pm, weekends) are charged 20% more." />
-      <SelectField name="slotMinutes" label="Slot length" defaultValue={initial.slotMinutes}
+      <TextField name="title" label="Title" defaultValue={val("title") as string} required errors={e?.title} hint='For example "Padel Court 1 (Indoor)"' />
+      <SelectField name="sportId" label="Sport" defaultValue={val("sportId") as string} options={[{ value: "", label: "Choose a sport" }, ...sports]} errors={e?.sportId} />
+      <TextField name="price" label="Price per slot (Rs, off-peak)" type="number" min={100} step={100} defaultValue={val("price") as string} errors={e?.price} hint="Peak hours (after 7 pm, weekends) are charged 20% more." />
+      <SelectField name="slotMinutes" label="Slot length" defaultValue={val("slotMinutes") as string}
         options={[30, 60, 90, 120].map((m) => ({ value: m, label: `${m} minutes` }))} errors={e?.slotMinutes} />
-      <TextField name="surface" label="Surface" defaultValue={initial.surface} errors={e?.surface} />
-      <TextArea name="description" label="Description" defaultValue={initial.description} errors={e?.description} />
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="indoor" defaultChecked={initial.indoor} /> Indoor</label>
-      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="publish" defaultChecked={initial.published} /> Published (visible to players)</label>
+      <TextField name="surface" label="Surface" defaultValue={val("surface") as string} errors={e?.surface} />
+      <TextArea name="description" label="Description" defaultValue={val("description") as string} errors={e?.description} />
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="indoor" defaultChecked={v ? v.indoor === "on" : initial.indoor} /> Indoor</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="publish" defaultChecked={v ? v.publish === "on" : initial.published} /> Published (visible to players)</label>
       <SubmitButton>{initial.id ? "Save changes" : "Create court"}</SubmitButton>
     </form>
   );

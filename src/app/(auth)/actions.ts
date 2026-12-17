@@ -10,7 +10,14 @@ import { clearSessionCookie, createSessionCookie } from "@/lib/auth";
 import { rateLimit } from "@/lib/rate-limit";
 import { homeFor, safeNext, type Role } from "@/lib/session";
 
-export type AuthState = { error?: string; fieldErrors?: Record<string, string[] | undefined>; email?: string } | undefined;
+export type AuthState =
+  | { error?: string; fieldErrors?: Record<string, string[] | undefined>; email?: string; values?: Record<string, string> }
+  | undefined;
+
+/** What the user typed (never the password), so the form can be refilled after an error. */
+function typed(formData: FormData): Record<string, string> {
+  return Object.fromEntries([...formData].filter(([k, v]) => k !== "password" && typeof v === "string" && !k.startsWith("$")) as [string, string][]);
+}
 
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
@@ -35,7 +42,7 @@ const DUMMY_HASH = "$2b$10$CwTycUXWue0Thq9StjUM0uJ8.5HqZ1Xk3z8yI1e1Gq2c9Qe9s7l5K
 
 export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, email: String(formData.get("email") ?? "") };
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, email: String(formData.get("email") ?? ""), values: typed(formData) };
   const { email, password } = parsed.data;
 
   const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
@@ -55,7 +62,7 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
 
 export async function register(_prev: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = registerSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, email: String(formData.get("email") ?? "") };
+  if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, email: String(formData.get("email") ?? ""), values: typed(formData) };
   const { name, email, phone, password, role } = parsed.data;
 
   const hash = await bcrypt.hash(password, 10);
@@ -64,7 +71,7 @@ export async function register(_prev: AuthState, formData: FormData): Promise<Au
     values (${email}, ${hash}, ${name}, ${phone || null}, ${role})
     on conflict (email) do nothing
     returning id::int as "id"`);
-  if (!user) return { fieldErrors: { email: ["An account with this email already exists"] }, email };
+  if (!user) return { fieldErrors: { email: ["An account with this email already exists"] }, email, values: typed(formData) };
 
   await createSessionCookie({ userId: user.id, role, name });
   redirect(safeNext(formData.get("next"), homeFor(role)));
