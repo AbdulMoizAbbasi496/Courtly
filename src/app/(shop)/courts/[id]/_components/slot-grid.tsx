@@ -1,7 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
+import { useActionState, useState } from "react";
+import { useFormStatus } from "react-dom";
+import { createBooking, type ActionState } from "@/app/actions/player";
+import { MAX_SLOTS_PER_BOOKING } from "@/lib/booking-rules";
 import useSWR from "swr";
 import { formatDate, formatPrice, formatTime } from "@/lib/format";
 
@@ -24,6 +26,7 @@ export function SlotGrid({ courtId }: { courtId: number }) {
   // null = "today" as decided by the server (avoids a client/server clock mismatch).
   const [date, setDate] = useState<string | null>(null);
   const [selected, setSelected] = useState<number[]>([]);
+  const [bookState, bookAction] = useActionState<ActionState, FormData>(createBooking.bind(null, courtId), undefined);
   const url = `/api/courts/${courtId}/slots${date ? `?date=${date}` : ""}`;
   const { data, error, isLoading, isValidating, mutate } = useSWR(url, fetcher, {
     refreshInterval: 15_000,
@@ -42,7 +45,9 @@ export function SlotGrid({ courtId }: { courtId: number }) {
   }
 
   function toggle(id: number) {
-    setSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+    setSelected((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= MAX_SLOTS_PER_BOOKING ? prev : [...prev, id],
+    );
   }
 
   return (
@@ -126,7 +131,17 @@ export function SlotGrid({ courtId }: { courtId: number }) {
         )
       )}
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3">
+      {bookState?.error && (
+        <p role="alert" className="rounded-md bg-red-50 p-3 text-sm text-red-800">{bookState.error}</p>
+      )}
+      <form
+        action={async (fd) => {
+          await bookAction(fd);
+          void mutate(); // refresh availability after an attempt (e.g. slot just taken)
+        }}
+        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-zinc-200 p-3"
+      >
+        {chosen.map((id) => <input key={id} type="hidden" name="slotId" value={id} />)}
         <p className="text-sm" aria-live="polite">
           {chosen.length === 0 ? (
             <span className="text-zinc-600">Pick one or more slots.</span>
@@ -136,17 +151,22 @@ export function SlotGrid({ courtId }: { courtId: number }) {
             </>
           )}
         </p>
-        {/* Booking itself (Server Action + atomic transaction) arrives in Steps 9-10. */}
-        <Link
-          href={`/login?next=/courts/${courtId}`}
-          aria-disabled={chosen.length === 0}
-          className={`rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-emerald-800 ${
-            chosen.length === 0 ? "pointer-events-none opacity-50" : ""
-          }`}
-        >
-          Continue to book
-        </Link>
-      </div>
+        <BookButton disabled={chosen.length === 0} />
+      </form>
+      <p className="text-xs text-zinc-500">Up to {MAX_SLOTS_PER_BOOKING} slots per booking. Pay at the venue. Free cancellation up to 2 hours before.</p>
     </section>
+  );
+}
+
+function BookButton({ disabled }: { disabled: boolean }) {
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={disabled || pending}
+      className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-brand-foreground hover:bg-emerald-800 disabled:opacity-50"
+    >
+      {pending ? "Booking…" : "Book now"}
+    </button>
   );
 }

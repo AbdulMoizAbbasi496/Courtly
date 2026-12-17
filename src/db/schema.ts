@@ -161,6 +161,11 @@ export const courts = pgTable(
   (t) => [
     // FK index: venue storefront lists its courts; cascade deletes use it.
     index("courts_venue_id_idx").on(t.venueId),
+    // Step 13 (catalogue): filters are always "published + sport/location", sorts by price or date.
+    index("courts_published_sport_location_idx").on(t.sportId, t.locationId).where(sql`${t.status} = 'published'`),
+    index("courts_published_location_idx").on(t.locationId).where(sql`${t.status} = 'published'`),
+    index("courts_published_price_idx").on(t.basePricePaisa, t.id).where(sql`${t.status} = 'published'`),
+    index("courts_published_created_idx").on(t.createdAt.desc(), t.id).where(sql`${t.status} = 'published'`),
     check("courts_price_positive", sql`${t.basePricePaisa} > 0`),
     check("courts_slot_minutes", sql`${t.slotMinutes} in (30, 60, 90, 120)`),
   ],
@@ -224,6 +229,8 @@ export const bookings = pgTable(
     // FK index + "my bookings, newest first".
     index("bookings_player_created_idx").on(t.playerId, t.createdAt.desc()),
     check("bookings_total_positive", sql`${t.totalPaisa} > 0`),
+    // Step 13: admin reports filter bookings by date.
+    index("bookings_created_at_idx").on(t.createdAt),
   ],
 );
 
@@ -245,6 +252,8 @@ export const bookingSlots = pgTable(
   },
   (t) => [
     index("booking_slots_booking_id_idx").on(t.bookingId),
+    // Step 13: reports and owner views join booking_slots by slot_id, released rows included.
+    index("booking_slots_slot_id_idx").on(t.slotId),
     // Second guard against double booking (the first is the conditional
     // UPDATE in Step 10): a slot can be in only ONE active booking.
     // Partial unique index: cancelled rows (released_at set) do not count.

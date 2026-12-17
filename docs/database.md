@@ -110,3 +110,25 @@ working. Without it, anyone holding the anon key could read `users.password_hash
 | `drizzle/0001_enable_rls.sql` | Hand-written (`drizzle-kit generate --custom`): enables RLS |
 
 Apply them with `npm run db:migrate` (uses `DIRECT_URL`).
+
+## Step 13: catalogue indexes (migration `0002_catalogue_indexes`)
+
+Measured with `node scripts/explain.mts` (median of 3 `EXPLAIN ANALYZE` runs on the seeded
+Supabase database; full plans in `docs/explain-before.txt` and `docs/explain-after.txt`).
+
+| Query | Before | After | Index used |
+| --- | --- | --- | --- |
+| Catalogue: padel in one area, cheapest first | 0.40 ms | 0.11 ms | `courts_published_sport_location_idx` (partial) |
+| Catalogue: newest published courts | 0.65 ms (seq scan + sort) | 0.04 ms (index-only scan) | `courts_published_created_idx` |
+| Slot grid: one court, one day | 0.04 ms | 0.04 ms | existing `slots_court_starts_unique` |
+| Admin report: bookings by sport, 30 days | 26.5 ms | 26.4 ms | none: it reads most of the table, so a seq scan is correct |
+| Owner: bookings of one venue | 2.5 ms | 2.5 ms | existing FK indexes |
+
+Findings:
+
+- Partial indexes (`WHERE status = 'published'`) match the catalogue's fixed filter and skip drafts.
+- **The sort direction must match.** The first "newest" run did not use the index because the
+  query said `created_at DESC` (nulls first) while the index is `DESC NULLS LAST`. After the
+  query changed to `DESC NULLS LAST` the planner switched to an index-only scan (16× faster).
+- Indexes that do not help are listed honestly: the 30-day report scans most bookings either
+  way. At larger scale it would move to a pre-aggregated daily table.

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NavLink } from "@/components/nav-link";
+import { UserMenu } from "@/components/user-menu";
 
 export type SidebarLink = { href: string; label: string; exact?: boolean };
 
@@ -24,7 +25,10 @@ export function DashboardShell({
           <Link href="/" className="text-lg font-bold text-brand">
             Courtly
           </Link>
-          <span className="text-sm font-medium text-zinc-600">{area}</span>
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-medium text-zinc-600">{area}</span>
+            <UserMenu />
+          </div>
         </div>
       </header>
 

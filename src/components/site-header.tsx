@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NavLink } from "@/components/nav-link";
+import { UserMenu } from "@/components/user-menu";
 
 const mainLinks = [
   { href: "/courts", label: "Courts" },
@@ -39,17 +40,7 @@ export function SiteHeader({ search }: { search?: React.ReactNode }) {
 
         {search ? <div className="min-w-0 flex-1">{search}</div> : <div className="flex-1" />}
 
-        <div className="flex items-center gap-2 text-sm font-medium">
-          <Link href="/login" className="rounded-md px-3 py-2 text-zinc-700 hover:bg-zinc-100">
-            Log in
-          </Link>
-          <Link
-            href="/register"
-            className="rounded-md bg-brand px-3 py-2 text-brand-foreground hover:bg-emerald-800"
-          >
-            Sign up
-          </Link>
-        </div>
+        <UserMenu />
       </div>
     </header>
   );

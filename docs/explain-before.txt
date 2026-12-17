@@ -1,0 +1,45 @@
+## catalogue: padel in a Lahore area, cheapest first
+median execution: 0.40 ms
+Limit (actual time=0.266..0.269 rows=12 loops=1)
+  ->  Sort (actual time=0.265..0.267 rows=12 loops=1)
+        Sort Key: c.base_price_paisa, c.id
+        Sort Method: quicksort  Memory: 25kB
+              ->  Seq Scan on locations l (actual time=0.009..0.011 rows=1 loops=1)
+                          Join Filter: (s.id = c.sport_id)
+                          Rows Removed by Join Filter: 22
+                          ->  Seq Scan on sports s (actual time=0.004..0.005 rows=1 loops=1)
+
+## catalogue: newest published courts
+median execution: 0.65 ms
+Limit (actual time=0.584..0.586 rows=12 loops=1)
+  ->  Sort (actual time=0.583..0.584 rows=12 loops=1)
+        Sort Key: created_at DESC, id
+        Sort Method: top-N heapsort  Memory: 25kB
+        ->  Seq Scan on courts c (actual time=0.010..0.343 rows=1907 loops=1)
+
+## slot grid: one court, one day
+median execution: 0.04 ms
+Index Scan using slots_court_starts_unique on slots s (actual time=0.014..0.016 rows=6 loops=1)
+
+## reports: bookings by sport, last 30 days
+median execution: 26.51 ms
+GroupAggregate (actual time=25.000..25.652 rows=4 loops=1)
+  ->  Sort (actual time=24.767..25.045 rows=5925 loops=1)
+        Sort Key: c.sport_id, b.id
+        Sort Method: quicksort  Memory: 378kB
+        ->  Hash Join (actual time=2.616..21.602 rows=5925 loops=1)
+                    ->  Hash Join (actual time=2.059..4.424 rows=5925 loops=1)
+                          ->  Seq Scan on booking_slots bs (actual time=0.011..0.483 rows=5925 loops=1)
+                                ->  Seq Scan on bookings b (actual time=0.008..1.257 rows=5000 loops=1)
+
+## owner: bookings of one venue
+median execution: 2.54 ms
+Limit (actual time=2.315..2.321 rows=25 loops=1)
+  ->  Sort (actual time=2.313..2.317 rows=25 loops=1)
+        Sort Key: s.starts_at DESC
+        Sort Method: top-N heapsort  Memory: 26kB
+              ->  Hash Join (actual time=1.201..2.186 rows=72 loops=1)
+                    ->  Seq Scan on booking_slots bs (actual time=0.009..0.360 rows=5925 loops=1)
+                                ->  Index Scan using courts_venue_id_idx on courts c (actual time=0.007..0.011 rows=22 loops=1)
+                                ->  Index Scan using slots_court_starts_unique on slots s (actual time=0.005..0.023 rows=121 loops=22)
+

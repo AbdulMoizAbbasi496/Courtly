@@ -81,3 +81,28 @@ Data rules:
    of the instant app shell, which made `/` report "URL data during prerendering". The built-in
    `minutes` profile (revalidate 60 s, expire 1 h, stale 5 min) gives the brief's 60-second ISR
    without that problem.
+
+### After auth (Step 8): why public pages show ◐ instead of ○
+
+The header now shows the logged-in user. That part reads the session cookie, so it is a
+request-time hole inside `<Suspense>` (fallback: the guest links). Everything else on `/`,
+`/venues`, `/explore/*` and `/help/*` is still prerendered and served from the static shell with
+the same ISR lifetimes, so the build marks those routes ◐ (partial prerender) rather than ○.
+Dashboards (`/account`, `/owner`, `/admin`) render only a static skeleton shell; their data is
+private and always request-time.
+
+## Atomic booking (M3.4)
+
+`createBooking` (src/app/actions/player.ts) runs in one transaction:
+
+1. `SELECT … FOR UPDATE` locks the requested slots in id order (no deadlocks between two
+   multi-slot bookings).
+2. All rules are re-checked on the locked rows: same court, court published, venue approved,
+   slot available, in the future, within the 7-day window, at most 4 slots.
+3. Insert the booking and its `booking_slots`, and mark the slots `booked`.
+
+A second request for the same slot waits at step 1 and then fails the "available" check. The
+partial unique index `booking_slots(slot_id) WHERE released_at IS NULL` is a database-level
+backstop: even with a bug in step 2, Postgres rejects a second active booking of a slot (error
+23505, shown to the user as "just booked by someone else"). Cancelling sets `released_at` and
+frees the slot, so it can be booked again without deleting history.

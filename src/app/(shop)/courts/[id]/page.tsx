@@ -10,6 +10,9 @@ import { formatDate, formatPrice, formatRating } from "@/lib/format";
 import { parseId } from "@/lib/ids";
 import { absoluteUrl } from "@/lib/site";
 import { SlotGrid } from "./_components/slot-grid";
+import { FavouriteButton, ReviewForm } from "./_components/court-actions";
+import { getSession } from "@/lib/auth";
+import { getReviewEligibility, isFavourite } from "@/lib/data/player";
 
 /**
  * Court details. Three rendering strategies on one page:
@@ -99,7 +102,12 @@ async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params"
       <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
         <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-video rounded-lg" />
         <div className="flex flex-col gap-3">
-          <h1 className="text-3xl font-bold tracking-tight">{court.title}</h1>
+          <div className="flex items-start justify-between gap-3">
+            <h1 className="text-3xl font-bold tracking-tight">{court.title}</h1>
+            <Suspense fallback={null}>
+              <Favourite courtId={court.id} />
+            </Suspense>
+          </div>
           <p className="text-zinc-600">
             <Link href={`/venues/${court.venueSlug}`} className="font-medium text-foreground hover:underline">
               {court.venueName}
@@ -141,6 +149,21 @@ async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params"
   );
 }
 
+/** Per-user: reads the session cookie, so it streams separately. */
+async function Favourite({ courtId }: { courtId: number }) {
+  const session = await getSession();
+  if (!session || session.role !== "player") return null;
+  return <FavouriteButton courtId={courtId} saved={await isFavourite(session.userId, courtId)} />;
+}
+
+async function ReviewBox({ courtId }: { courtId: number }) {
+  const session = await getSession();
+  if (!session || session.role !== "player") return null;
+  const eligibility = await getReviewEligibility(session.userId, courtId);
+  if (!eligibility?.played) return <p className="text-sm text-zinc-500">You can review this court after you have played here.</p>;
+  return <ReviewForm courtId={courtId} rating={eligibility.rating} body={eligibility.body} />;
+}
+
 async function Reviews({ courtId }: { courtId: number }) {
   await connection(); // explicitly request-time: never prerendered or cached
   const reviews = await getCourtReviews(courtId);
@@ -149,6 +172,9 @@ async function Reviews({ courtId }: { courtId: number }) {
       <h2 id="reviews-heading" className="text-xl font-semibold">
         Reviews
       </h2>
+      <Suspense fallback={null}>
+        <ReviewBox courtId={courtId} />
+      </Suspense>
       {reviews.length === 0 ? (
         <p className="text-sm text-zinc-600">No reviews yet. Play here and be the first.</p>
       ) : (
