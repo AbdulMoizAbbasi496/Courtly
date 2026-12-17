@@ -130,3 +130,14 @@ between. A busier production system would add a per-slot advisory lock or a queu
 
 Mutations from the UI use Server Actions, not Route Handlers. Route Handlers are for outside
 callers (monitors, scripts, a future mobile app).
+
+## Image uploads (M3.6)
+
+- Bucket `court-images` (public read) created by `npm run storage:setup`. The bucket itself
+  enforces a 2 MB limit and JPEG/PNG/WebP types, and the Server Action checks the same rules
+  plus the real file type from its first bytes.
+- Only the server can write: uploads need the secret key, which never leaves the server.
+  Verified: uploading without the key is rejected (400), and a text file is rejected (400).
+- Files get random names (`courts/<id>/<uuid>.<ext>`), so a cached old photo can never be served
+  in place of a new one. After a delete, the public URL can stay in Supabase's CDN cache for
+  a short time; the object itself is removed at once (checked with the storage listing).
