@@ -1,11 +1,23 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
+import { connection } from "next/server";
 import { Suspense } from "react";
+import { SportBanner } from "@/components/court-card";
 import { DetailSkeleton } from "@/components/skeletons";
-import { Placeholder } from "@/components/placeholder";
+import { getCourt, getCourtReviews } from "@/lib/data/catalog";
+import { formatDate, formatPrice, formatRating } from "@/lib/format";
 import { parseId } from "@/lib/ids";
+import { SlotGrid } from "./_components/slot-grid";
 
-// Court details. Step 6: ISR + on-demand revalidation (cacheTag "court:<id>"),
-// a CSR live slot grid, and reviews streamed inside <Suspense>.
+/**
+ * Court details. Three rendering strategies on one page:
+ * 1. Court info: getCourt() is "use cache" (cacheLife hours) tagged
+ *    "court:<id>", refreshed on demand when the owner edits the court (ISR
+ *    + on-demand revalidation).
+ * 2. Slot grid: client-side rendering with SWR polling (live data).
+ * 3. Reviews: streamed at request time inside their own <Suspense>, so the
+ *    rest of the page is shown first.
+ */
 export default function CourtPage(props: PageProps<"/courts/[id]">) {
   return (
     <Suspense fallback={<DetailSkeleton />}>
@@ -16,14 +28,118 @@ export default function CourtPage(props: PageProps<"/courts/[id]">) {
 
 async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params">) {
   const courtId = parseId((await params).id);
-  // Step 6 also calls notFound() when no published court has this id.
   if (courtId === null) notFound();
+  const court = await getCourt(courtId);
+  if (!court) notFound();
+
+  const rating = formatRating(court.avgRating);
+  const [citySlug, areaSlug] = court.locationPath.split("/");
+  const hours = (h: number) => (h === 24 ? "midnight" : `${h % 12 || 12} ${h < 12 ? "am" : "pm"}`);
 
   return (
-    <Placeholder
-      title={`Court ${courtId}`}
-      description="Court photos, details, price, live slot grid and reviews."
-      details={{ id: String(courtId) }}
-    />
+    <article className="flex flex-col gap-8">
+      <nav aria-label="Breadcrumb" className="text-sm text-zinc-600">
+        <ol className="flex flex-wrap gap-1">
+          <li>
+            <Link href={`/explore/${citySlug}`} className="hover:underline">
+              {court.cityName}
+            </Link>{" "}
+            /
+          </li>
+          <li>
+            <Link href={`/explore/${citySlug}/${areaSlug}`} className="hover:underline">
+              {court.locationName}
+            </Link>{" "}
+            /
+          </li>
+          <li>
+            <Link href={`/venues/${court.venueSlug}`} className="hover:underline">
+              {court.venueName}
+            </Link>
+          </li>
+        </ol>
+      </nav>
+
+      <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
+        <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-video rounded-lg" />
+        <div className="flex flex-col gap-3">
+          <h1 className="text-3xl font-bold tracking-tight">{court.title}</h1>
+          <p className="text-zinc-600">
+            <Link href={`/venues/${court.venueSlug}`} className="font-medium text-foreground hover:underline">
+              {court.venueName}
+            </Link>{" "}
+            · {court.locationName}, {court.cityName}
+          </p>
+          <p className="text-2xl font-semibold">
+            {formatPrice(court.pricePaisa)}
+            <span className="text-base font-normal text-zinc-500"> / hour off-peak</span>
+          </p>
+          <p className="text-sm text-zinc-600">
+            {rating ? `★ ${rating} from ${court.reviewCount} reviews` : "No reviews yet"}
+          </p>
+          <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            <dt className="text-zinc-500">Surface</dt>
+            <dd className="capitalize">{court.surface ?? "—"}</dd>
+            <dt className="text-zinc-500">Setting</dt>
+            <dd>{court.indoor ? "Indoor" : "Outdoor"}</dd>
+            <dt className="text-zinc-500">Slot length</dt>
+            <dd>{court.slotMinutes} minutes</dd>
+            <dt className="text-zinc-500">Hours</dt>
+            <dd>
+              {hours(court.opensAt)} – {hours(court.closesAt)} (weekends from 9 am)
+            </dd>
+            <dt className="text-zinc-500">Address</dt>
+            <dd>{court.venueAddress}</dd>
+          </dl>
+          <p className="text-sm text-zinc-700">{court.description}</p>
+          <p className="text-xs text-zinc-500">Peak hours (after 7 pm and weekends) cost 20% more.</p>
+        </div>
+      </div>
+
+      <SlotGrid courtId={court.id} />
+
+      <Suspense fallback={<ReviewsSkeleton />}>
+        <Reviews courtId={court.id} />
+      </Suspense>
+    </article>
+  );
+}
+
+async function Reviews({ courtId }: { courtId: number }) {
+  await connection(); // explicitly request-time: never prerendered or cached
+  const reviews = await getCourtReviews(courtId);
+  return (
+    <section aria-labelledby="reviews-heading" className="flex flex-col gap-3">
+      <h2 id="reviews-heading" className="text-xl font-semibold">
+        Reviews
+      </h2>
+      {reviews.length === 0 ? (
+        <p className="text-sm text-zinc-600">No reviews yet. Play here and be the first.</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-zinc-200 rounded-lg border border-zinc-200">
+          {reviews.map((r) => (
+            <li key={r.id} className="flex flex-col gap-1 p-3">
+              <p className="text-sm">
+                <span aria-label={`${r.rating} out of 5`}>{"★".repeat(r.rating)}{"☆".repeat(5 - r.rating)}</span>{" "}
+                <span className="font-medium">{r.author}</span>{" "}
+                <span className="text-zinc-500">· {formatDate(r.createdAt)}</span>
+              </p>
+              <p className="text-sm text-zinc-700">{r.body}</p>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ReviewsSkeleton() {
+  return (
+    <div role="status" className="flex flex-col gap-2">
+      <span className="sr-only">Loading reviews</span>
+      <div className="h-6 w-28 animate-pulse rounded-md bg-zinc-200" />
+      <div className="h-16 animate-pulse rounded-md bg-zinc-200" />
+      <div className="h-16 animate-pulse rounded-md bg-zinc-200" />
+    </div>
   );
 }

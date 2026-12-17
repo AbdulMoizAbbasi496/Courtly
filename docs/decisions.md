@@ -39,3 +39,45 @@ Next.js 16 passes `error` (typed `unknown`) and `retry()` to `error.tsx`. `retry
 and re-renders the segment, so the "Try again" button recovers from temporary failures such
 as a database timeout. Each area has its own `error.tsx` below its layout, so the header or
 sidebar stays visible when a page fails. `global-error.tsx` covers the root layout.
+
+## Rendering strategy per route (M2.2, M2.3, M2.5)
+
+Verified with `next build` (Next.js 16.5.3). ○ = prerendered static, ◐ = partial prerender
+(static shell + streamed request-time parts), ƒ = dynamic.
+
+| Route | Build output | Strategy | Why |
+| --- | --- | --- | --- |
+| `/` | ○ revalidate 1m, expire 1h | ISR | Featured courts and counters change slowly; `cacheLife("minutes")`, tags `home`/`courts`. |
+| `/venues` | ○ revalidate 1h, expire 1d | SSG | Changes only when an admin approves a venue; tag `venues`. |
+| `/explore/<city>` | ○ ×3, revalidate 1m | SSG at build + ISR | `generateStaticParams` pre-builds the 3 cities. |
+| `/explore/<city>/<area>[/<sport>]` | ◐ | ISR on first request | Deeper paths are rendered once, then served from the cache. |
+| `/venues/<slug>` | ○ ×10, revalidate 1m; ◐ others | ISR + on-demand | Top 10 venues pre-built; tag `venue:<slug>`. |
+| `/courts` | ◐ | Streaming SSR with cached data | Static heading shell; results depend on `searchParams` so they stream inside `<Suspense>`. Each filter combination is cached 60 s. |
+| `/courts/<id>` | ◐ | ISR + on-demand, CSR, streaming | Court info cached (`court:<id>`, hours). Slot grid is client-rendered with SWR polling every 15 s. Reviews stream at request time (`connection()`) in their own `<Suspense>`. |
+| `/help/...` | ○ | SSG | Static content, all paths from `generateStaticParams`. |
+| `/api/courts/<id>/slots` | ƒ | Dynamic, `no-store` | Live availability, never cached. |
+| `/api/revalidate` | ƒ | On-demand revalidation hook | `revalidateTag(tag, "max")`, Bearer `REVALIDATE_SECRET`. |
+
+Cache tags: `courts`, `court:<id>`, `venues`, `venue:<slug>`, `home`, `sports`, `locations`.
+Server Actions in Step 9 call `updateTag` for the editor's own change (read-your-writes) and
+`revalidateTag(tag, "max")` for everything else.
+
+Data rules:
+
+- Server Components call the data layer (`src/lib/data/*`) directly; they never `fetch` our own
+  Route Handlers. Only the browser calls `/api/...`.
+- `"use cache"` functions take only serialisable arguments (ids, slugs, a filter object) and
+  never read cookies or headers.
+- Lists are built in one query each (joins plus a grouped ratings subquery), so there is no N+1.
+
+### Two Cache Components pitfalls we hit
+
+1. **Pool size vs parallel cached queries.** With `max: 3` connections, the home page's 4
+   parallel `"use cache"` calls failed with "a 'use cache' function is awaiting a promise created
+   outside it": the 4th query waited in postgres.js's queue for a connection held by another
+   cache entry. The client now allows 10 connections. These are cheap connections to the
+   Supavisor pooler, not to Postgres itself.
+2. **"60 s ISR" must not mean `stale: 60`.** A cache with `stale` under 5 minutes is left out
+   of the instant app shell, which made `/` report "URL data during prerendering". The built-in
+   `minutes` profile (revalidate 60 s, expire 1 h, stale 5 min) gives the brief's 60-second ISR
+   without that problem.

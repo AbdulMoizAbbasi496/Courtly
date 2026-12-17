@@ -21,14 +21,18 @@ if (!databaseUrl) {
 // the database's limit. The pooler shares a small set of real connections.
 // - prepare: false  -> transaction-mode pooling cannot keep prepared
 //   statements between transactions, so they must be off.
-// - max: small      -> each app instance needs only a few client connections.
+// - max: 10         -> these are cheap connections to the pooler, not to
+//   Postgres itself. It must be at least the number of cached queries a page
+//   runs in parallel: a "use cache" function may not wait in the client's
+//   queue for a connection held by another cache entry (Next.js reports
+//   "awaiting a promise created outside it"). Pages run up to ~5 at once.
 const globalForDb = globalThis as unknown as { pgClient?: ReturnType<typeof postgres> };
 
 const client =
   globalForDb.pgClient ??
   postgres(databaseUrl, {
     prepare: false,
-    max: process.env.NODE_ENV === "production" ? 5 : 3,
+    max: 10,
     idle_timeout: 20,
   });
 

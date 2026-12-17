@@ -1,16 +1,22 @@
 import Link from "next/link";
+import { CourtGrid } from "@/components/court-card";
+import { getFeaturedCourts, getLocations, getPlatformStats, getSports } from "@/lib/data/catalog";
 
-const sports = [
-  { slug: "padel", label: "Padel" },
-  { slug: "futsal", label: "Futsal" },
-  { slug: "cricket", label: "Indoor cricket" },
-  { slug: "badminton", label: "Badminton" },
-];
+/**
+ * Home page: ISR. Everything here comes from "use cache" functions with a
+ * 60 s lifetime (featured courts, counters) or days (sports, cities), so the
+ * whole page is prerendered and refreshed in the background at most once a
+ * minute. revalidateTag("home" | "courts") refreshes it on demand.
+ */
+export default async function HomePage() {
+  const [featured, stats, sports, locations] = await Promise.all([
+    getFeaturedCourts(6),
+    getPlatformStats(),
+    getSports(),
+    getLocations(),
+  ]);
+  const cities = locations.filter((l) => l.depth === 0);
 
-const cities = ["lahore", "karachi", "islamabad"];
-
-// Home page. Step 6 makes it ISR (cached for 60 s, tagged) with featured venues.
-export default function HomePage() {
   return (
     <div className="flex flex-col gap-12">
       <section className="flex flex-col gap-5 py-10">
@@ -20,6 +26,11 @@ export default function HomePage() {
         </h1>
         <p className="max-w-2xl text-lg text-zinc-600">
           See live slot availability across venues in your city and book in seconds.
+        </p>
+        <p className="text-sm text-zinc-600">
+          <strong className="text-foreground">{stats.courts.toLocaleString()}</strong> courts at{" "}
+          <strong className="text-foreground">{stats.venues}</strong> venues in{" "}
+          <strong className="text-foreground">{stats.cities}</strong> cities
         </p>
         {/* Plain GET form: works without JavaScript and lands on /courts?q=... */}
         <form action="/courts" className="flex max-w-xl gap-2" role="search">
@@ -53,7 +64,7 @@ export default function HomePage() {
                 href={`/courts?sport=${sport.slug}`}
                 className="block rounded-lg border border-zinc-200 p-4 font-medium hover:border-brand"
               >
-                {sport.label}
+                {sport.name}
               </Link>
             </li>
           ))}
@@ -66,17 +77,31 @@ export default function HomePage() {
         </h2>
         <ul className="flex flex-wrap gap-3">
           {cities.map((city) => (
-            <li key={city}>
+            <li key={city.slug}>
               <Link
-                href={`/explore/${city}`}
-                className="block rounded-full border border-zinc-200 px-4 py-2 capitalize hover:border-brand"
+                href={`/explore/${city.slug}`}
+                className="block rounded-full border border-zinc-200 px-4 py-2 hover:border-brand"
               >
-                {city}
+                {city.name}
               </Link>
             </li>
           ))}
         </ul>
       </section>
+
+      {featured.length > 0 && (
+        <section aria-labelledby="featured-heading" className="flex flex-col gap-4">
+          <div className="flex items-baseline justify-between">
+            <h2 id="featured-heading" className="text-xl font-semibold">
+              Top-rated courts
+            </h2>
+            <Link href="/courts?sort=rating" className="text-sm text-brand hover:underline">
+              See all
+            </Link>
+          </div>
+          <CourtGrid courts={featured} />
+        </section>
+      )}
     </div>
   );
 }
