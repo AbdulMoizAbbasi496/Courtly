@@ -17,6 +17,15 @@ function config() {
 
 export const storageConfigured = () => config() !== null;
 
+/**
+ * Auth headers for Supabase. New secret keys (sb_secret_...) go in the
+ * "apikey" header only; legacy service_role keys are JWTs and also go in
+ * Authorization: Bearer.
+ */
+function authHeaders(key: string): Record<string, string> {
+  return key.startsWith("eyJ") ? { apikey: key, Authorization: `Bearer ${key}` } : { apikey: key };
+}
+
 /** Detects the real image type from the first bytes (never trust the file name or MIME header). */
 export function sniffImageType(bytes: Uint8Array): "jpg" | "png" | "webp" | null {
   if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return "jpg";
@@ -33,7 +42,7 @@ export async function uploadObject(path: string, bytes: Uint8Array, type: keyof 
   if (!c) throw new Error("Storage is not configured");
   const res = await fetch(`${c.url}/storage/v1/object/${BUCKET}/${path}`, {
     method: "POST",
-    headers: { Authorization: `Bearer ${c.key}`, "Content-Type": CONTENT_TYPE[type], "Cache-Control": "31536000", "x-upsert": "false" },
+    headers: { ...authHeaders(c.key), "Content-Type": CONTENT_TYPE[type], "Cache-Control": "31536000", "x-upsert": "false" },
     body: Buffer.from(bytes),
   });
   if (!res.ok) throw new Error(`Upload failed (${res.status})`);
@@ -47,7 +56,7 @@ export async function deleteObjectByUrl(publicUrl: string) {
   if (!c || !prefix || !publicUrl.startsWith(prefix)) return;
   await fetch(`${c.url}/storage/v1/object/${BUCKET}`, {
     method: "DELETE",
-    headers: { Authorization: `Bearer ${c.key}`, "Content-Type": "application/json" },
+    headers: { ...authHeaders(c.key), "Content-Type": "application/json" },
     body: JSON.stringify({ prefixes: [publicUrl.slice(prefix.length)] }),
   });
 }
