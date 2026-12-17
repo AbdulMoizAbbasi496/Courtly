@@ -13,7 +13,8 @@
     "db:check": "drizzle-kit check",
     "db:seed": "node scripts/seed.mts",
     "db:explain": "node scripts/explain.mts",
-    "test:concurrency": "node scripts/concurrency-test.mts"
+    "test:concurrency": "node scripts/concurrency-test.mts",
+    "test": "vitest run"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
@@ -29,13 +30,14 @@
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
-    "@types/node": "^20",
+    "@types/node": "^24.19.5",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "drizzle-kit": "^0.31.11",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^5.1.2"
   }
 }

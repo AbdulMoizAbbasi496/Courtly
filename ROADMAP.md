@@ -50,7 +50,7 @@ We build it in small steps, one at a time. Each step ends with something that ca
 | 13 | Query optimisation: EXPLAIN ANALYZE, indexes, N+1 fix, keyset pagination, pooling | M4.1 | Done (indexes + EXPLAIN evidence) |
 | 14 | Deploy to Vercel, structured logging, `/api/health`, slow-query evidence | M4.3, M4.4 | |
 | 15 | Front-end performance: Lighthouse, bundle analysis and reduction | M4.2 | |
-| 16 | Tests (Vitest + Playwright) and GitHub Actions CI | Section 7 | |
+| 16 | Tests (Vitest + Playwright) and GitHub Actions CI | Section 7 | Unit tests + CI file done; Playwright pending |
 | 17 | Report, diagrams, demo video | Section 8 | |
 
 ## Mapping from CampusMart
