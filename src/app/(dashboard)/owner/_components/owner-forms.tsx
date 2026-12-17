@@ -2,7 +2,8 @@
 
 import { useActionState } from "react";
 import { FormMessage, SelectField, SubmitButton, TextArea, TextField } from "@/components/form";
-import { createVenue, deleteCourt, generateSlots, saveCourt, type FormState } from "../actions";
+import Image from "next/image";
+import { createVenue, deleteCourt, deleteCourtImage, generateSlots, saveCourt, uploadCourtImage, type FormState } from "../actions";
 
 type Option = { value: number; label: string };
 const hours = Array.from({ length: 25 }, (_, h) => ({ value: h, label: h === 24 ? "Midnight" : `${h % 12 || 12}:00 ${h < 12 ? "am" : "pm"}` }));
@@ -74,5 +75,42 @@ export function DeleteCourt({ courtId }: { courtId: number }) {
         Delete court
       </button>
     </form>
+  );
+}
+
+export function ImageManager({ courtId, images, enabled }: { courtId: number; images: { id: number; url: string }[]; enabled: boolean }) {
+  const [state, action] = useActionState<FormState, FormData>(uploadCourtImage.bind(null, courtId), undefined);
+  return (
+    <div className="flex flex-col gap-3">
+      {images.length > 0 && (
+        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {images.map((img, i) => (
+            <li key={img.id} className="flex flex-col gap-1">
+              <div className="relative aspect-video overflow-hidden rounded-md bg-zinc-100">
+                <Image src={img.url} alt={`Photo ${i + 1}`} fill sizes="20vw" className="object-cover" />
+              </div>
+              <form action={deleteCourtImage.bind(null, courtId, img.id)}>
+                <button type="submit" className="text-xs text-red-700 hover:underline">Remove</button>
+              </form>
+            </li>
+          ))}
+        </ul>
+      )}
+      {!enabled ? (
+        <p className="text-sm text-zinc-500">Photo uploads are not configured on this server yet.</p>
+      ) : images.length < 5 ? (
+        <form action={action} className="flex flex-wrap items-end gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="image" className="text-sm font-medium">Add a photo</label>
+            <input id="image" name="image" type="file" accept="image/jpeg,image/png,image/webp" required className="text-sm" />
+            <p className="text-xs text-zinc-500">JPEG, PNG or WebP, up to 2 MB. {5 - images.length} left.</p>
+          </div>
+          <SubmitButton pendingText="Uploading…">Upload</SubmitButton>
+          <div className="w-full"><FormMessage state={state} /></div>
+        </form>
+      ) : (
+        <p className="text-sm text-zinc-500">This court has the maximum of 5 photos.</p>
+      )}
+    </div>
   );
 }

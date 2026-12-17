@@ -1,5 +1,6 @@
 "use server";
 
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { refresh } from "next/cache";
 import { redirect } from "next/navigation";
@@ -8,6 +9,7 @@ import { db } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { getOwnerCourt, getOwnerVenue } from "@/lib/data/owner";
 import { courtChanged, venueChanged } from "@/lib/revalidate";
+import { deleteObjectByUrl, MAX_IMAGE_BYTES, MAX_IMAGES_PER_COURT, sniffImageType, storageConfigured, uploadObject } from "@/lib/storage";
 
 /**
  * Owner Server Actions. Every action:
@@ -181,4 +183,50 @@ export async function updateBookingStatus(bookingId: number, next: "confirmed" |
   // Owner pages are request-time (not cached): re-render the current page.
   // Availability is read live by the slot API, so no tags to invalidate.
   refresh();
+}
+
+/**
+ * Uploads one court photo (M3.6): JPEG/PNG/WebP, at most 2 MB, at most 5 per
+ * court. The type is checked from the file's bytes, the court's ownership in
+ * SQL, and the next free position is taken inside the insert.
+ */
+export async function uploadCourtImage(courtId: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  const session = await requireSession(["owner"], "/owner/courts");
+  const court = await getOwnerCourt(courtId, session.userId);
+  if (!court) return { error: "Court not found" };
+  if (!storageConfigured()) return { error: "Image storage is not configured yet." };
+
+  const file = formData.get("image");
+  if (!(file instanceof File) || file.size === 0) return { error: "Choose an image" };
+  if (file.size > MAX_IMAGE_BYTES) return { error: "Images must be 2 MB or smaller" };
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const type = sniffImageType(bytes);
+  if (!type) return { error: "Only JPEG, PNG or WebP images are allowed" };
+
+  const [{ n }] = await db.execute<{ n: number }>(sql`select count(*)::int as n from court_images where court_id = ${court.id}`);
+  if (n >= MAX_IMAGES_PER_COURT) return { error: `A court can have at most ${MAX_IMAGES_PER_COURT} photos` };
+
+  const url = await uploadObject(`courts/${court.id}/${randomUUID()}.${type}`, bytes, type);
+  try {
+    await db.execute(sql`
+      insert into court_images (court_id, url, position)
+      select ${court.id}, ${url}, p from generate_series(0, ${MAX_IMAGES_PER_COURT - 1}) p
+      where p not in (select position from court_images where court_id = ${court.id})
+      order by p limit 1`);
+  } catch (err) {
+    await deleteObjectByUrl(url); // do not leave an orphan file behind
+    throw err;
+  }
+  courtChanged(court.id, court.venueSlug);
+  return { ok: "Photo added" };
+}
+
+export async function deleteCourtImage(courtId: number, imageId: number) {
+  const session = await requireSession(["owner"], "/owner/courts");
+  const court = await getOwnerCourt(courtId, session.userId);
+  if (!court) return;
+  const [img] = await db.execute<{ url: string }>(sql`
+    delete from court_images where id = ${imageId} and court_id = ${court.id} returning url`);
+  if (img) await deleteObjectByUrl(img.url);
+  courtChanged(court.id, court.venueSlug);
 }

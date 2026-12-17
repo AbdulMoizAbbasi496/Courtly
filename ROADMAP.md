@@ -45,7 +45,7 @@ We build it in small steps, one at a time. Each step ends with something that ca
 | 8 | Authentication, roles, `proxy.ts` protection, server-side authorisation, safe `next` redirect, login rate limit | M3.1, M3.2 | Done |
 | 9 | Server Actions: court CRUD, slot generation, favourites, reviews, booking status | M3.3 | Done |
 | 10 | Atomic slot booking and concurrency test script | M3.4 | Done |
-| 11 | Court image uploads to Supabase Storage | M3.6 | |
+| 11 | Court image uploads to Supabase Storage | M3.6 | Code done; needs Supabase API keys + `npm run storage:setup` |
 | 12 | Route Handlers: courts search, live slots, revalidate, health | Section 6 | Done |
 | 13 | Query optimisation: EXPLAIN ANALYZE, indexes, N+1 fix, keyset pagination, pooling | M4.1 | Done (indexes + EXPLAIN evidence) |
 | 14 | Deploy to Vercel, structured logging, `/api/health`, slow-query evidence | M4.3, M4.4 | |

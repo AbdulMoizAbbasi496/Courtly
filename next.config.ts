@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
   partialPrefetching: true,
   poweredByHeader: false,
 
+  experimental: {
+    // Court photos are up to 2 MB; the multipart body adds a little overhead.
+    serverActions: { bodySizeLimit: "3mb" },
+  },
+
   turbopack: {
     rules: {
       "*.css": {

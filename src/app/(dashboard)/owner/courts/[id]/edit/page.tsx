@@ -6,9 +6,10 @@ import { DetailSkeleton } from "@/components/skeletons";
 import { PageHeading, StatusBadge } from "@/components/ui";
 import { requireSession } from "@/lib/auth";
 import { getSports } from "@/lib/data/catalog";
-import { getOwnerCourt } from "@/lib/data/owner";
+import { getCourtImages, getOwnerCourt } from "@/lib/data/owner";
+import { storageConfigured } from "@/lib/storage";
 import { parseId } from "@/lib/ids";
-import { CourtForm, DeleteCourt, SlotGenerator } from "../../../_components/owner-forms";
+import { CourtForm, DeleteCourt, ImageManager, SlotGenerator } from "../../../_components/owner-forms";
 
 export const metadata: Metadata = { title: "Edit court" };
 
@@ -26,7 +27,7 @@ async function EditCourt({ params, searchParams }: Pick<PageProps<"/owner/courts
   // Ownership is part of the query: another owner's court id is simply "not found".
   const court = id === null ? null : await getOwnerCourt(id, session.userId);
   if (!court) notFound();
-  const [sports, { created }] = await Promise.all([getSports(), searchParams]);
+  const [sports, images, { created }] = await Promise.all([getSports(), getCourtImages(court.id), searchParams]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -41,6 +42,10 @@ async function EditCourt({ params, searchParams }: Pick<PageProps<"/owner/courts
         <h2 className="font-semibold">Availability</h2>
         <p className="text-sm text-zinc-600">Creates slots from your opening hours. Existing slots and bookings are kept.</p>
         <SlotGenerator courtId={court.id} />
+      </section>
+      <section className="flex flex-col gap-3 rounded-lg border border-zinc-200 p-4">
+        <h2 className="font-semibold">Photos</h2>
+        <ImageManager courtId={court.id} images={images} enabled={storageConfigured()} />
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="font-semibold">Details</h2>

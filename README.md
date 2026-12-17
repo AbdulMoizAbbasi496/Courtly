@@ -23,6 +23,7 @@ npm install
 cp .env.example .env.local      # then fill in the values (see below)
 npm run db:migrate              # create tables in Supabase
 npm run db:seed                 # load demo data (empties the tables first)
+npm run storage:setup           # create the public "court-images" bucket (needs the Supabase API keys)
 npm run dev                     # http://localhost:3000
 ```
 
@@ -78,7 +79,14 @@ All seeded accounts share the test password `Courtly123!` (override with `SEED_D
 | `npm run db:generate` | Generate a SQL migration from `src/db/schema.ts` |
 | `npm run db:migrate` | Apply migrations (uses `DIRECT_URL`) |
 | `npm run db:seed` | Empty and re-seed the database |
+| `npm run storage:setup` | Create the Supabase Storage bucket for court photos |
+| `npm test` | Vitest unit tests |
+| `npm run test:concurrency` | 10 parallel bookings on one slot; exactly one must win |
+| `npm run db:explain` | EXPLAIN ANALYZE of the heaviest queries |
 
 ## Tests
 
-_Added in Step 16 (Vitest unit tests, Playwright end-to-end in GitHub Actions)._
+- `npm test`: 15 Vitest unit tests (money and dates, filter validation, sessions, redirect guard, rate limit).
+- `npm run test:concurrency`: booking race test against the real database.
+- GitHub Actions (`.github/workflows/ci.yml`): typecheck, lint, tests and build on every push.
+  Add `DATABASE_URL`, `DIRECT_URL` and `SESSION_SECRET` as repository secrets.
