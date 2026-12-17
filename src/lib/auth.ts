@@ -1,11 +1,17 @@
 import "server-only";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { connection } from "next/server";
 import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession, type Role, type SessionPayload } from "@/lib/session";
 
 /** Current session from the cookie (request-time; call inside <Suspense> in pages). */
 export async function getSession(): Promise<SessionPayload | null> {
-  return verifySession((await cookies()).get(SESSION_COOKIE)?.value);
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+  // Verifying the token reads the clock (expiry check). Mark this as
+  // request-time work first, or Next.js rejects the time read while prerendering.
+  await connection();
+  return verifySession(token);
 }
 
 /** For Server Actions and pages: the session, or redirect to login. Checks role too. */

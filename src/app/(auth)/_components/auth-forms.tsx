@@ -46,14 +46,14 @@ export function RegisterForm({ next }: { next?: string }) {
     <form action={action} className="flex flex-col gap-4" noValidate>
       {next && <input type="hidden" name="next" value={next} />}
       {state?.error && <p role="alert" className="rounded-md bg-red-50 p-2 text-sm text-red-800">{state.error}</p>}
-      <Field name="name" label="Full name" autoComplete="name" errors={state?.fieldErrors?.name} />
+      <Field name="name" label="Full name" autoComplete="name" errors={state?.fieldErrors?.name} defaultValue={state?.values?.name} />
       <Field name="email" label="Email" type="email" autoComplete="email" errors={state?.fieldErrors?.email} defaultValue={state?.email} />
-      <Field name="phone" label="Phone (optional)" type="tel" autoComplete="tel" errors={state?.fieldErrors?.phone} />
+      <Field name="phone" label="Phone (optional)" type="tel" autoComplete="tel" errors={state?.fieldErrors?.phone} defaultValue={state?.values?.phone} />
       <Field name="password" label="Password" type="password" autoComplete="new-password" errors={state?.fieldErrors?.password} />
       <fieldset className="flex flex-col gap-2">
         <legend className="text-sm font-medium">I want to</legend>
-        <label className="flex items-center gap-2 text-sm"><input type="radio" name="role" value="player" defaultChecked /> Book courts</label>
-        <label className="flex items-center gap-2 text-sm"><input type="radio" name="role" value="owner" /> List my venue</label>
+        <label className="flex items-center gap-2 text-sm"><input type="radio" name="role" value="player" defaultChecked={state?.values?.role !== "owner"} /> Book courts</label>
+        <label className="flex items-center gap-2 text-sm"><input type="radio" name="role" value="owner" defaultChecked={state?.values?.role === "owner"} /> List my venue</label>
       </fieldset>
       <Submit pending={pending}>Create account</Submit>
     </form>

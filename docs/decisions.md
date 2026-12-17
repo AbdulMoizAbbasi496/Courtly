@@ -141,3 +141,34 @@ callers (monitors, scripts, a future mobile app).
 - Files get random names (`courts/<id>/<uuid>.<ext>`), so a cached old photo can never be served
   in place of a new one. After a delete, the public URL can stay in Supabase's CDN cache for
   a short time; the object itself is removed at once (checked with the storage listing).
+
+## End-to-end browser test (before first deploy)
+
+Tested in the browser against the seeded Supabase database, then all test records were removed.
+
+| Flow | Result |
+| --- | --- |
+| Logged-out visit to /account, /owner, /admin | Redirect to /login?next=… |
+| Wrong password / correct password | Error message / redirect back to `next` |
+| Player books 2 slots | Booking page with total; slots marked booked |
+| Player cancels | Status cancelled; both slots available again, history kept |
+| Favourite on / off | ♥ Saved, listed under Favourites, removed |
+| Owner: other owner's court id | Not found (ownership in SQL) |
+| Owner: generate 14 days of slots | 56 new slots (existing kept) |
+| Owner: upload fake .png / real PNG / remove | Rejected by content / shown on public page at once / gone |
+| Owner: confirm a reserved booking | Status confirmed; next actions shown |
+| Owner visits /admin or /login | Sent to own dashboard |
+| Admin: overview, reports, approve venue | Live numbers; venue appears on /venues on the next request |
+| /api/revalidate without / wrong secret, bad tag | 401 / 401 / 400 |
+| Register with errors, then valid owner sign-up | Fields kept; lands on "List your venue" |
+| New owner creates venue and court | Venue pending with notice; court created, editor opened |
+
+Bugs found and fixed during this test:
+
+1. `SESSION_SECRET` was empty in `.env.local`, so every login failed. Regenerated; the app
+   refuses to sign sessions with a secret under 32 characters.
+2. Verifying the session token reads the clock, which Next.js forbids during prerendering;
+   `getSession()` now calls `connection()` first.
+3. React 19 resets a form after its action runs, so a validation error cleared what the user had
+   typed. Actions now return the typed values (never the password) and forms refill from them.
+4. The "Booked!" banner stayed visible after cancelling; it now shows only for reserved bookings.
