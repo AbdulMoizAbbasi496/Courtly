@@ -311,3 +311,20 @@ export async function getTopVenueSlugs(limit = 10) {
     where v.status = 'approved' group by v.id order by count(*) desc limit ${limit}`);
   return rows.map((r) => r.slug);
 }
+
+// ------------------------------------------------------------ SEO
+
+/** Everything the sitemap lists (cached for hours). */
+export async function getSitemapData() {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("courts", "venues");
+  const [courts, venues] = await Promise.all([
+    db.execute<{ id: number; updatedAt: string }>(sql`
+      select c.id::int as "id", c.updated_at::text as "updatedAt" from courts c
+      join venues v on v.id = c.venue_id and v.status = 'approved'
+      where c.status = 'published' order by c.id`),
+    db.execute<{ slug: string }>(sql`select slug from venues where status = 'approved' order by id`),
+  ]);
+  return { courts: [...courts], venues: venues.map((v) => v.slug) };
+}

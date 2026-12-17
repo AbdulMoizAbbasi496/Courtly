@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -16,6 +17,18 @@ import { getTopVenueSlugs, getVenue } from "@/lib/data/catalog";
 export async function generateStaticParams() {
   const slugs = await getTopVenueSlugs(10);
   return slugs.map((slug) => ({ slug }));
+}
+
+export async function generateMetadata(props: PageProps<"/venues/[slug]">): Promise<Metadata> {
+  const venue = await getVenue((await props.params).slug.toLowerCase());
+  if (!venue) return { title: "Venue not found", robots: { index: false } };
+  const title = `${venue.name}, ${venue.locationName} ${venue.cityName}`;
+  return {
+    title,
+    description: `${venue.description} ${venue.courts.length} courts. Book online with live availability.`,
+    alternates: { canonical: `/venues/${venue.slug}` },
+    openGraph: { title, url: `/venues/${venue.slug}` },
+  };
 }
 
 export default function VenuePage(props: PageProps<"/venues/[slug]">) {

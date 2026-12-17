@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CourtGrid } from "@/components/court-card";
@@ -14,6 +15,12 @@ import { CourtFiltersForm, Pagination } from "./_components/filters";
  * is cached per filter combination for 60 s (ISR) and tagged "courts", so
  * an owner's edit can invalidate it on demand.
  */
+export const metadata: Metadata = {
+  title: "Find a court",
+  description: "Search padel, futsal, indoor cricket and badminton courts by city, area, sport and price.",
+  alternates: { canonical: "/courts" },
+};
+
 export default function CourtsPage(props: PageProps<"/courts">) {
   return (
     <div className="flex flex-col gap-6">
