@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CourtGridSkeleton } from "@/components/skeletons";
 import { Placeholder } from "@/components/placeholder";
 
 // Catalogue: /courts?q=&sport=&city=&date=&min=&max=&sort=&page=
@@ -6,7 +7,7 @@ import { Placeholder } from "@/components/placeholder";
 // Step 6 adds cached data (ISR + on-demand revalidation by tag).
 export default function CourtsPage(props: PageProps<"/courts">) {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading courts…</p>}>
+    <Suspense fallback={<CourtGridSkeleton />}>
       <CourtsResults searchParams={props.searchParams} />
     </Suspense>
   );

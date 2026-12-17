@@ -1,11 +1,12 @@
 import { Suspense } from "react";
+import { DetailSkeleton } from "@/components/skeletons";
 import { Placeholder } from "@/components/placeholder";
 
 // Venue storefront. Also served at /v/<slug> through the rewrite in
 // next.config.ts. Step 6: ISR every 60 s, tagged "venue:<slug>".
 export default function VenuePage(props: PageProps<"/venues/[slug]">) {
   return (
-    <Suspense fallback={<p className="text-zinc-500">Loading venue…</p>}>
+    <Suspense fallback={<DetailSkeleton />}>
       <VenueDetails params={props.params} />
     </Suspense>
   );
