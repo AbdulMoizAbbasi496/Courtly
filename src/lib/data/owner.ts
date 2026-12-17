@@ -92,3 +92,9 @@ export async function getOwnerBookings(venueId: number, filter: "upcoming" | "pa
     limit ${pageSize + 1} offset ${(page - 1) * pageSize}`);
   return { rows: rows.slice(0, pageSize), hasMore: rows.length > pageSize };
 }
+
+export async function getCourtImages(courtId: number) {
+  const rows = await db.execute<{ id: number; url: string; position: number }>(sql`
+    select id::int as "id", url, position from court_images where court_id = ${courtId} order by position`);
+  return [...rows];
+}

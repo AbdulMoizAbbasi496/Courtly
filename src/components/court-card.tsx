@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { CourtCard as CourtCardData } from "@/lib/data/catalog";
 import { formatPrice, formatRating } from "@/lib/format";
@@ -27,7 +28,13 @@ export function CourtCard({ court }: { court: CourtCardData }) {
   return (
     <li className="overflow-hidden rounded-lg border border-zinc-200 transition hover:border-brand hover:shadow-sm">
       <Link href={`/courts/${court.id}`} className="flex h-full flex-col">
-        <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-[16/7]" />
+        {court.imageUrl ? (
+          <div className="relative aspect-[16/7] bg-zinc-100">
+            <Image src={court.imageUrl} alt={`${court.title} at ${court.venueName}`} fill sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" className="object-cover" />
+          </div>
+        ) : (
+          <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-[16/7]" />
+        )}
         <div className="flex flex-1 flex-col gap-1 p-3">
           <h3 className="font-semibold">{court.title}</h3>
           <p className="text-sm text-zinc-600">

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
@@ -100,7 +101,25 @@ async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params"
       </nav>
 
       <div className="grid gap-6 md:grid-cols-[3fr_2fr]">
-        <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-video rounded-lg" />
+        {court.images.length > 0 ? (
+          <div className="flex flex-col gap-2">
+            <div className="relative aspect-video overflow-hidden rounded-lg bg-zinc-100">
+              {/* LCP image: loaded eagerly with high priority */}
+              <Image src={court.images[0].url} alt={court.title} fill priority sizes="(min-width: 768px) 60vw, 100vw" className="object-cover" />
+            </div>
+            {court.images.length > 1 && (
+              <ul className="grid grid-cols-4 gap-2">
+                {court.images.slice(1).map((img) => (
+                  <li key={img.position} className="relative aspect-video overflow-hidden rounded-md bg-zinc-100">
+                    <Image src={img.url} alt="" fill sizes="15vw" className="object-cover" />
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <SportBanner sportSlug={court.sportSlug} sportName={court.sportName} className="aspect-video rounded-lg" />
+        )}
         <div className="flex flex-col gap-3">
           <div className="flex items-start justify-between gap-3">
             <h1 className="text-3xl font-bold tracking-tight">{court.title}</h1>

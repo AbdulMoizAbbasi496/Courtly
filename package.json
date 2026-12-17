@@ -14,7 +14,8 @@
     "db:seed": "node scripts/seed.mts",
     "db:explain": "node scripts/explain.mts",
     "test:concurrency": "node scripts/concurrency-test.mts",
-    "test": "vitest run"
+    "test": "vitest run",
+    "storage:setup": "node scripts/setup-storage.mts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

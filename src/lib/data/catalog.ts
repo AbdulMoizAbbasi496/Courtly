@@ -42,6 +42,7 @@ export type CourtCard = {
   cityName: string;
   avgRating: number | null;
   reviewCount: number;
+  imageUrl: string | null;
 };
 
 // Shared SELECT for court cards: one query returns cards with venue, sport,
@@ -51,7 +52,8 @@ const cardSelect = sql`
          s.slug as "sportSlug", s.name as "sportName",
          v.name as "venueName", v.slug as "venueSlug",
          l.name as "locationName", city.name as "cityName",
-         r.avg_rating::float8 as "avgRating", coalesce(r.review_count, 0)::int as "reviewCount"
+         r.avg_rating::float8 as "avgRating", coalesce(r.review_count, 0)::int as "reviewCount",
+         (select i.url from court_images i where i.court_id = c.id order by i.position limit 1) as "imageUrl"
   from courts c
   join venues v on v.id = c.venue_id and v.status = 'approved'
   join sports s on s.id = c.sport_id
