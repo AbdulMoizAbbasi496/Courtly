@@ -38,9 +38,9 @@ We build it in small steps, one at a time. Each step ends with something that ca
 | 1 | Project setup: create-next-app, `@/` alias, `.env.example`, `next.config.ts`, fonts, metadata template, redirects and rewrites | M1.1, M3.5 | Done |
 | 2 | Route map with placeholder pages, route groups `(marketing)` `(shop)` `(auth)`, nested layouts, `template.tsx`, `_components` | M1.2â€“M1.4 | Done |
 | 3 | Special files (`loading`, `error`, `not-found`, `global-error`) and navigation (active links, debounced search box) | M1.5â€“M1.6 | Done |
-| 4 | Supabase project, Drizzle schema and migrations | M2.1 | Schema + migrations ready; apply to Supabase pending |
-| 5 | Seed script: 50 venues, 2,000 courts, 60,000+ slots, 500 users, 5,000 bookings | M2.1 | |
-| 6 | Data layer and rendering strategies (SSG / ISR / on-demand / SSR / CSR / streaming) with cache tags | M2.2, M2.3, M2.5 | |
+| 4 | Supabase project, Drizzle schema and migrations | M2.1 | Done |
+| 5 | Seed script: 50 venues, 2,000 courts, 60,000+ slots, 500 users, 5,000 bookings | M2.1 | Done |
+| 6 | Data layer and rendering strategies (SSG / ISR / on-demand / SSR / CSR / streaming) with cache tags | M2.2, M2.3, M2.5 | Next |
 | 7 | SEO: `generateMetadata`, `sitemap.ts`, `robots.ts`, JSON-LD | M2.4 | |
 | 8 | Authentication, roles, `proxy.ts` protection, server-side authorisation, safe `next` redirect, login rate limit | M3.1, M3.2 | |
 | 9 | Server Actions: court CRUD, slot generation, favourites, reviews, booking status | M3.3 | |
