@@ -115,7 +115,7 @@ export async function searchCourts(filters: CourtFilters): Promise<CourtSearchRe
     price_asc: sql`c.base_price_paisa asc, c.id`,
     price_desc: sql`c.base_price_paisa desc, c.id`,
     rating: sql`r.avg_rating desc nulls last, r.review_count desc, c.id`,
-    newest: sql`c.created_at desc, c.id`,
+    newest: sql`c.created_at desc nulls last, c.id`, // matches courts_published_created_idx
   }[filters.sort];
 
   const offset = (filters.page - 1) * PAGE_SIZE;

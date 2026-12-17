@@ -2,10 +2,12 @@
 
 import bcrypt from "bcryptjs";
 import { sql } from "drizzle-orm";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { db } from "@/db";
 import { clearSessionCookie, createSessionCookie } from "@/lib/auth";
+import { rateLimit } from "@/lib/rate-limit";
 import { homeFor, safeNext, type Role } from "@/lib/session";
 
 export type AuthState = { error?: string; fieldErrors?: Record<string, string[] | undefined>; email?: string } | undefined;
@@ -35,6 +37,12 @@ export async function login(_prev: AuthState, formData: FormData): Promise<AuthS
   const parsed = loginSchema.safeParse(Object.fromEntries(formData));
   if (!parsed.success) return { fieldErrors: z.flattenError(parsed.error).fieldErrors, email: String(formData.get("email") ?? "") };
   const { email, password } = parsed.data;
+
+  const ip = (await headers()).get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
+  const limit = rateLimit(`login:${ip}:${email}`, 5, 15 * 60_000);
+  if (!limit.ok) {
+    return { error: `Too many attempts. Try again in ${Math.ceil(limit.retryAfterMs / 60_000)} minutes.`, email };
+  }
 
   const [user] = await db.execute<{ id: number; name: string; role: Role; passwordHash: string }>(sql`
     select id::int as "id", name, role, password_hash as "passwordHash" from users where email = ${email}`);
