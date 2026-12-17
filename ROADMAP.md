@@ -48,7 +48,7 @@ We build it in small steps, one at a time. Each step ends with something that ca
 | 11 | Court image uploads to Supabase Storage | M3.6 | Done |
 | 12 | Route Handlers: courts search, live slots, revalidate, health | Section 6 | Done |
 | 13 | Query optimisation: EXPLAIN ANALYZE, indexes, N+1 fix, keyset pagination, pooling | M4.1 | Done (indexes + EXPLAIN evidence) |
-| 14 | Deploy to Vercel, structured logging, `/api/health`, slow-query evidence | M4.3, M4.4 | |
+| 14 | Deploy to Vercel, structured logging, `/api/health`, slow-query evidence | M4.3, M4.4 | Deployed (courtly-pk.vercel.app, region bom1); logging pending |
 | 15 | Front-end performance: Lighthouse, bundle analysis and reduction | M4.2 | |
 | 16 | Tests (Vitest + Playwright) and GitHub Actions CI | Section 7 | Unit tests + CI file done; Playwright pending |
 | 17 | Report, diagrams, demo video | Section 8 | |
