@@ -27,7 +27,7 @@ export async function generateMetadata(props: PageProps<"/venues/[slug]">): Prom
     title,
     description: `${venue.description} ${venue.courts.length} courts. Book online with live availability.`,
     alternates: { canonical: `/venues/${venue.slug}` },
-    openGraph: { title, url: `/venues/${venue.slug}` },
+    openGraph: { images: "/opengraph-image", title, url: `/venues/${venue.slug}` },
   };
 }
 

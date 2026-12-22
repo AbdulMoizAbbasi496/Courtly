@@ -4,6 +4,7 @@ import { DashboardShell } from "@/components/dashboard-shell";
 const links = [
   { href: "/admin", label: "Overview", exact: true },
   { href: "/admin/venues", label: "Venues" },
+  { href: "/admin/moderation", label: "Moderation" },
   { href: "/admin/reports", label: "Reports" },
 ];
 
