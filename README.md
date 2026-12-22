@@ -9,7 +9,6 @@ manage courts and bookings; an admin approves venues and moderates reviews.
 Built for the CSC337 Advanced Web Technologies lab terminal (the CampusMart brief, mapped to court
 booking). See [ROADMAP.md](ROADMAP.md) for the build plan and [docs/](docs/) for report material.
 
-- **Deployed URL:** _added in Step 14_
 
 ## Tech stack
 
@@ -85,10 +84,16 @@ All seeded accounts share the test password `Courtly123!` (override with `SEED_D
 | `npm test` | Vitest unit tests |
 | `npm run test:concurrency` | 10 parallel bookings on one slot; exactly one must win |
 | `npm run db:explain` | EXPLAIN ANALYZE of the heaviest queries |
+| `npm run db:evidence` | N+1 query counts, OFFSET vs keyset, slowest statements |
+| `npm run db:extend-slots` | Adds bookable slots for the next 14 days (inserts only) |
+| `npm run test:e2e` | Playwright end-to-end tests |
+| `npm run analyze` | Client bundle analysis |
 
 ## Tests
 
-- `npm test`: 15 Vitest unit tests (money and dates, filter validation, sessions, redirect guard, rate limit).
+- `npm test`: 17 Vitest unit tests (money and dates, filter validation, sessions, redirect guard, rate limit).
+- `npm run build && npm run test:e2e`: 3 Playwright tests (register, browse, reserve, view, cancel; private bookings; cursor paging).
+  Uses the installed Edge browser and removes its own test user.
 - `npm run test:concurrency`: booking race test against the real database.
 - GitHub Actions (`.github/workflows/ci.yml`): typecheck, lint, tests and build on every push.
   Add `DATABASE_URL`, `DIRECT_URL` and `SESSION_SECRET` as repository secrets.

@@ -43,6 +43,7 @@ src/app/
         ├── layout.tsx
         ├── page.tsx                /admin
         ├── venues/page.tsx
+        ├── moderation/page.tsx     Unpublish listings, delete reviews
         └── reports/page.tsx
 ```
 
