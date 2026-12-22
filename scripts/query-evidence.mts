@@ -67,7 +67,7 @@ async function compare(label: string, table: string, where: string, cols: string
   }
 }
 await compare("catalogue, cheapest first", "courts", "status = 'published'", "base_price_paisa", [0, 600, 1680]);
-await compare("slots of the whole platform by court (246k rows, to show the trend)", "slots", "true", "court_id", [0, 50000, 200000]);
+await compare("slots of the whole platform by court (442k rows, to show the trend)", "slots", "true", "court_id", [0, 50000, 200000]);
 
 // ---------------------------------------------------------------- 3. slow queries
 console.log("\n## pg_stat_statements: slowest app statements by mean time (SELECTs called 3+ times)");

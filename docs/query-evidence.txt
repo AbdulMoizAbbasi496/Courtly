@@ -1,0 +1,27 @@
+## N+1: 12 court cards with venue, sport, area and rating
+naive (one query per relation per card): 49 queries, median 10356 ms including network
+joined (the app's query): 1 queries, median 95 ms including network
+
+## OFFSET vs keyset: catalogue, cheapest first
+skip 0: OFFSET 0.042 ms | Buffers: shared hit=4 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.017..0.021 rows=12 loops=1)
+skip 0: keyset 0.042 ms | Buffers: shared hit=4 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.017..0.021 rows=12 loops=1)
+skip 600: OFFSET 0.169 ms | Buffers: shared hit=78 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.017..0.127 rows=612 loops=1)
+skip 600: keyset 0.055 ms | Buffers: shared hit=5 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.023..0.028 rows=12 loops=1)
+skip 1680: OFFSET 0.415 ms | Buffers: shared hit=186 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.019..0.305 rows=1692 loops=1)
+skip 1680: keyset 0.047 ms | Buffers: shared hit=5 | ->  Index Only Scan using courts_published_price_idx on courts (actual time=0.018..0.024 rows=12 loops=1)
+
+## OFFSET vs keyset: slots of the whole platform by court (442k rows, to show the trend)
+skip 0: OFFSET 0.177 ms | Buffers: shared hit=18 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.015..0.100 rows=239 loops=1)
+skip 0: keyset 0.147 ms | Buffers: shared hit=18 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.015..0.072 rows=239 loops=1)
+skip 50000: OFFSET 24.089 ms | Buffers: shared hit=3049 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.043..11.235 rows=50182 loops=1)
+skip 50000: keyset 0.159 ms | Buffers: shared hit=19 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.031..0.093 rows=190 loops=1)
+skip 200000: OFFSET 87.949 ms | Buffers: shared hit=11994 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.014..40.210 rows=200111 loops=1)
+skip 200000: keyset 0.145 ms | Buffers: shared hit=21 | ->  Index Scan using slots_court_starts_unique on slots (actual time=0.046..0.088 rows=111 loops=1)
+
+## pg_stat_statements: slowest app statements by mean time (SELECTs called 3+ times)
+713.91 ms mean, 999.3 ms max, 10 calls | select status from slots where id = $1 for update
+663.27 ms mean, 1114.8 ms max, 4 calls | select id::text, court_id::text as k from slots where $1 order by court_id, id limit $2 offset $3
+434.06 ms mean, 1647 ms max, 7 calls | select b.id::int as "id", b.status, b.total_paisa as "totalPaisa", b.created_at::text as "createdAt", u.name a
+334.58 ms mean, 1160 ms max, 4 calls | select city.name as label, count(distinct b.id)::int as bookings, coalesce(sum(bs.unit_price_paisa) filter (wh
+334.04 ms mean, 1166.6 ms max, 4 calls | select sp.name as label, count(distinct b.id)::int as bookings, coalesce(sum(bs.unit_price_paisa) filter (wher
+326.99 ms mean, 1149.9 ms max, 4 calls | select v.name as label, count(distinct b.id)::int as bookings, coalesce(sum(bs.unit_price_paisa) filter (where
