@@ -7,7 +7,7 @@ Players find courts by city, area and sport, see live slot availability and book
 manage courts and bookings; an admin approves venues and moderates reviews.
 
 Built for the CSC337 Advanced Web Technologies lab terminal (the CampusMart brief, mapped to court
-booking). See [docs/](docs/) for the design notes and measurements.
+booking). See [ROADMAP.md](ROADMAP.md) for the build plan and [docs/](docs/) for report material.
 
 
 ## Tech stack

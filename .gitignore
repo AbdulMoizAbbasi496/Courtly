@@ -44,6 +44,3 @@ next-env.d.ts
 # playwright
 /test-results/
 /playwright-report/
-
-# written by `next dev`
-/AGENTS.md
