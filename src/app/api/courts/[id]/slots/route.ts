@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { bookableDates, getCourtSlots } from "@/lib/data/slots";
 import { parseDateParam } from "@/lib/format";
 import { parseId } from "@/lib/ids";
+import { withLogging } from "@/lib/log";
 
 /**
  * GET /api/courts/:id/slots?date=YYYY-MM-DD
@@ -11,7 +12,7 @@ import { parseId } from "@/lib/ids";
  * string and must always show the current state of each slot.
  * Without ?date it answers for today (Karachi time).
  */
-export async function GET(request: NextRequest, ctx: RouteContext<"/api/courts/[id]/slots">) {
+export const GET = withLogging("/api/courts/[id]/slots", async (request: NextRequest, ctx: RouteContext<"/api/courts/[id]/slots">) => {
   const courtId = parseId((await ctx.params).id);
   if (courtId === null) {
     return Response.json({ error: "Invalid court id" }, { status: 400 });
@@ -29,4 +30,4 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/api/courts/[
     { courtId, date, dates, slots, fetchedAt: new Date().toISOString() },
     { headers: { "Cache-Control": "no-store" } },
   );
-}
+});

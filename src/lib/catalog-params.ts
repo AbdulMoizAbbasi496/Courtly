@@ -23,7 +23,47 @@ export type CourtFilters = {
   maxPaisa: number | null;
   sort: Sort;
   page: number;
+  /** Keyset cursor: "start after this court". Null = page 1, or an OFFSET jump to ?page=N. */
+  after: string | null;
 };
+
+/**
+ * Keyset cursor = the sort values and id of the last court on the page, as
+ * base64url JSON. It carries the sort it was made for, so a cursor can never
+ * be applied to a different order.
+ */
+export type Cursor = { sort: Sort; keys: (string | number)[]; id: number };
+
+// Expected type of each sort key; anything else is rejected before it reaches SQL.
+const CURSOR_KEYS: Record<Sort, ("number" | "string")[]> = {
+  recommended: ["number"],
+  price_asc: ["number"],
+  price_desc: ["number"],
+  rating: ["number", "number"],
+  newest: ["string"],
+};
+const TIMESTAMP = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(\.\d{1,6})?[+-]\d{2}(:\d{2})?$/;
+
+export function encodeCursor(c: Cursor): string {
+  return btoa(JSON.stringify([c.sort, c.id, ...c.keys])).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+export function decodeCursor(token: string | null | undefined, sort: Sort): Cursor | null {
+  if (!token || token.length > 200) return null;
+  try {
+    const [cursorSort, id, ...keys] = JSON.parse(atob(token.replace(/-/g, "+").replace(/_/g, "/"))) as unknown[];
+    const types = CURSOR_KEYS[sort];
+    const valid =
+      cursorSort === sort &&
+      Number.isSafeInteger(id) &&
+      (id as number) > 0 &&
+      keys.length === types.length &&
+      keys.every((k, i) => typeof k === types[i] && (typeof k !== "string" || TIMESTAMP.test(k)));
+    return valid ? { sort, id: id as number, keys: keys as (string | number)[] } : null;
+  } catch {
+    return null;
+  }
+}
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -56,6 +96,7 @@ export function parseCourtFilters(params: RawParams): CourtFilters {
     maxPaisa,
     sort,
     page,
+    after: decodeCursor(first(params.after) ?? first(params.cursor), sort) ? (first(params.after) ?? first(params.cursor))! : null,
   };
 }
 
@@ -70,6 +111,7 @@ export function courtsUrl(filters: Partial<CourtFilters>): string {
   if (filters.maxPaisa != null) p.set("max", String(filters.maxPaisa / 100));
   if (filters.sort && filters.sort !== "recommended") p.set("sort", filters.sort);
   if (filters.page && filters.page > 1) p.set("page", String(filters.page));
+  if (filters.after) p.set("after", filters.after);
   const qs = p.toString();
   return qs ? `/courts?${qs}` : "/courts";
 }

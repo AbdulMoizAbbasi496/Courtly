@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { requireSession } from "@/lib/auth";
 import { MAX_SLOTS_PER_BOOKING, PLAYER_CANCEL_HOURS } from "@/lib/booking-rules";
 import { BOOKING_WINDOW_DAYS } from "@/lib/data/slots";
+import { log } from "@/lib/log";
 import { courtChanged } from "@/lib/revalidate";
 
 export type ActionState = { ok?: string; error?: string; fieldErrors?: Record<string, string[] | undefined> } | undefined;
@@ -39,6 +40,8 @@ export async function createBooking(courtId: number, _prev: ActionState, formDat
   const slotIds = [...new Set(ids.data)].sort((a, b) => a - b);
 
   let bookingId: number;
+  const started = performance.now();
+  const done = (result: string) => log("info", "booking", { result, courtId, slots: slotIds.length, durationMs: Math.round(performance.now() - started) });
   try {
     bookingId = await db.transaction(async (tx) => {
       const locked = await tx.execute<{ id: number; courtId: number; pricePaisa: number; status: string; future: boolean; inWindow: boolean; bookable: boolean }>(sql`
@@ -67,10 +70,14 @@ export async function createBooking(courtId: number, _prev: ActionState, formDat
       return booking.id;
     });
   } catch (err) {
-    if (err instanceof BookingError) return { error: err.message };
+    if (err instanceof BookingError) {
+      done("rejected");
+      return { error: err.message };
+    }
     if (isUniqueViolation(err)) return { error: "Sorry, one of these slots was just booked by someone else." };
     throw err;
   }
+  done("booked");
   redirect(`/account/bookings/${bookingId}?new=1`);
 }
 

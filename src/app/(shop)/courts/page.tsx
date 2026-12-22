@@ -39,6 +39,7 @@ async function CourtsResults({ searchParams }: Pick<PageProps<"/courts">, "searc
   return (
     <div className="flex flex-col gap-6">
       <CourtFiltersForm filters={filters} sports={sports} locations={locations} />
+      <h2 className="sr-only">Results</h2>
       <p className="text-sm text-zinc-600" aria-live="polite">
         {result.total.toLocaleString()} {result.total === 1 ? "court" : "courts"}
         {filters.q && (
@@ -53,7 +54,7 @@ async function CourtsResults({ searchParams }: Pick<PageProps<"/courts">, "searc
       ) : result.total > 0 ? (
         <p className="rounded-lg border border-dashed border-zinc-300 p-8 text-center text-zinc-600">
           There is no page {filters.page}.{" "}
-          <Link href={courtsUrl({ ...filters, page: 1 })} className="text-brand underline">
+          <Link href={courtsUrl({ ...filters, page: 1, after: null })} className="text-brand underline">
             Go to the first page
           </Link>
         </p>
@@ -62,7 +63,7 @@ async function CourtsResults({ searchParams }: Pick<PageProps<"/courts">, "searc
           No courts match these filters. Try another area or a wider price range.
         </p>
       )}
-      <Pagination filters={filters} pageCount={result.pageCount} />
+      <Pagination filters={filters} pageCount={result.pageCount} nextCursor={result.nextCursor} />
     </div>
   );
 }

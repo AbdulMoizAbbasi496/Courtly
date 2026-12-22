@@ -6,11 +6,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { SportBanner } from "@/components/court-card";
 import { DetailSkeleton } from "@/components/skeletons";
-import { getCourt, getCourtReviews } from "@/lib/data/catalog";
+import { getCourt, getCourtReviews, getPopularCourtIds } from "@/lib/data/catalog";
 import { formatDate, formatPrice, formatRating } from "@/lib/format";
 import { parseId } from "@/lib/ids";
 import { absoluteUrl } from "@/lib/site";
-import { SlotGrid } from "./_components/slot-grid";
+import { SlotGridLazy } from "./_components/slot-grid-lazy";
 import { FavouriteButton, ReviewForm } from "./_components/court-actions";
 import { getSession } from "@/lib/auth";
 import { getReviewEligibility, isFavourite } from "@/lib/data/player";
@@ -34,8 +34,17 @@ export async function generateMetadata(props: PageProps<"/courts/[id]">): Promis
     title,
     description,
     alternates: { canonical: `/courts/${court.id}` },
-    openGraph: { title, description, url: `/courts/${court.id}`, type: "website" },
+    openGraph: { images: "/opengraph-image", title, description, url: `/courts/${court.id}`, type: "website" },
   };
+}
+
+/**
+ * Pre-builds the most reviewed courts, so their HTML (metadata included) is
+ * complete in the first response. Other courts are rendered on their first
+ * visit and then served from the cache.
+ */
+export async function generateStaticParams() {
+  return (await getPopularCourtIds()).map((id) => ({ id: String(id) }));
 }
 
 export default function CourtPage(props: PageProps<"/courts/[id]">) {
@@ -159,7 +168,7 @@ async function CourtDetails({ params }: Pick<PageProps<"/courts/[id]">, "params"
         </div>
       </div>
 
-      <SlotGrid courtId={court.id} />
+      <SlotGridLazy courtId={court.id} />
 
       <Suspense fallback={<ReviewsSkeleton />}>
         <Reviews courtId={court.id} />

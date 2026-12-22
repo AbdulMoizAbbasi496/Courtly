@@ -19,7 +19,7 @@ import "server-only";
 import { sql, type SQL } from "drizzle-orm";
 import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
-import { PAGE_SIZE, type CourtFilters } from "@/lib/catalog-params";
+import { decodeCursor, encodeCursor, PAGE_SIZE, type CourtFilters, type Cursor } from "@/lib/catalog-params";
 
 /**
  * ISR as the brief asks ("revalidate every 60 s") = the built-in "minutes"
@@ -43,6 +43,7 @@ export type CourtCard = {
   avgRating: number | null;
   reviewCount: number;
   imageUrl: string | null;
+  createdAt: string;
 };
 
 // Shared SELECT for court cards: one query returns cards with venue, sport,
@@ -53,7 +54,8 @@ const cardSelect = sql`
          v.name as "venueName", v.slug as "venueSlug",
          l.name as "locationName", city.name as "cityName",
          r.avg_rating::float8 as "avgRating", coalesce(r.review_count, 0)::int as "reviewCount",
-         (select i.url from court_images i where i.court_id = c.id order by i.position limit 1) as "imageUrl"
+         (select i.url from court_images i where i.court_id = c.id order by i.position limit 1) as "imageUrl",
+         c.created_at::text as "createdAt"
   from courts c
   join venues v on v.id = c.venue_id and v.status = 'approved'
   join sports s on s.id = c.sport_id
@@ -88,12 +90,43 @@ export async function getLocations(): Promise<LocationNode[]> {
 
 // ------------------------------------------------------------ catalogue
 
-export type CourtSearchResult = { courts: CourtCard[]; total: number; page: number; pageCount: number };
+export type CourtSearchResult = { courts: CourtCard[]; total: number; page: number; pageCount: number; nextCursor: string | null };
+
+/** "Rows after the cursor" for each sort order. Every order ends in c.id, so it is total. */
+function afterCursor({ sort, keys, id }: Cursor): SQL {
+  switch (sort) {
+    case "price_asc": // row comparison: one index range on (base_price_paisa, id)
+      return sql`(c.base_price_paisa, c.id) > (${keys[0]}::int, ${id}::bigint)`;
+    case "price_desc":
+      return sql`(c.base_price_paisa < ${keys[0]}::int or (c.base_price_paisa = ${keys[0]}::int and c.id > ${id}))`;
+    case "newest": // the first condition lets the planner start inside courts_published_created_idx
+      return sql`c.created_at <= ${keys[0]}::timestamptz and (c.created_at < ${keys[0]}::timestamptz or c.id > ${id})`;
+    case "rating":
+      return sql`(coalesce(r.avg_rating::float8, -1) < ${keys[0]}::float8
+        or (coalesce(r.avg_rating::float8, -1) = ${keys[0]}::float8
+            and (coalesce(r.review_count, 0) < ${keys[1]}::int or (coalesce(r.review_count, 0) = ${keys[1]}::int and c.id > ${id}))))`;
+    case "recommended":
+      return sql`(coalesce(r.review_count, 0) < ${keys[0]}::int or (coalesce(r.review_count, 0) = ${keys[0]}::int and c.id > ${id}))`;
+  }
+}
+
+function cursorFor(sort: CourtFilters["sort"], c: CourtCard): string {
+  const keys = {
+    recommended: [c.reviewCount],
+    price_asc: [c.pricePaisa],
+    price_desc: [c.pricePaisa],
+    rating: [c.avgRating ?? -1, c.reviewCount],
+    newest: [c.createdAt],
+  }[sort];
+  return encodeCursor({ sort, keys, id: c.id });
+}
 
 /**
  * /courts search. Runs with request-time filters but caches each distinct
  * filter combination (ISR 60 s), tagged "courts" for on-demand invalidation.
- * Pagination is OFFSET-based for now; Step 13 compares it with keyset.
+ * Pagination (M4.1): the Next link carries a keyset cursor ("after"), so the
+ * database starts at the right row instead of reading and discarding every
+ * earlier page. A bare ?page=N (a typed or old link) falls back to OFFSET.
  */
 export async function searchCourts(filters: CourtFilters): Promise<CourtSearchResult> {
   "use cache";
@@ -116,13 +149,16 @@ export async function searchCourts(filters: CourtFilters): Promise<CourtSearchRe
     recommended: sql`coalesce(r.review_count, 0) desc, c.id`,
     price_asc: sql`c.base_price_paisa asc, c.id`,
     price_desc: sql`c.base_price_paisa desc, c.id`,
-    rating: sql`r.avg_rating desc nulls last, r.review_count desc, c.id`,
+    rating: sql`coalesce(r.avg_rating::float8, -1) desc, coalesce(r.review_count, 0) desc, c.id`,
     newest: sql`c.created_at desc nulls last, c.id`, // matches courts_published_created_idx
   }[filters.sort];
 
-  const offset = (filters.page - 1) * PAGE_SIZE;
-  const [courts, [{ total }]] = await Promise.all([
-    db.execute<CourtCard>(sql`${cardSelect} where ${whereSql} order by ${orderBy} limit ${PAGE_SIZE} offset ${offset}`),
+  const cursor = decodeCursor(filters.after, filters.sort);
+  const offset = cursor ? 0 : (filters.page - 1) * PAGE_SIZE;
+  const pageWhere = cursor ? sql`${whereSql} and ${afterCursor(cursor)}` : whereSql;
+  // One extra row tells us whether there is a next page.
+  const [rows, [{ total }]] = await Promise.all([
+    db.execute<CourtCard>(sql`${cardSelect} where ${pageWhere} order by ${orderBy} limit ${PAGE_SIZE + 1} offset ${offset}`),
     db.execute<{ total: number }>(sql`
       select count(*)::int as total
       from courts c
@@ -133,7 +169,15 @@ export async function searchCourts(filters: CourtFilters): Promise<CourtSearchRe
       where ${whereSql}`),
   ]);
 
-  return { courts: [...courts], total, page: filters.page, pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)) };
+  const courts = rows.slice(0, PAGE_SIZE);
+  const last = courts.at(-1);
+  return {
+    courts,
+    total,
+    page: filters.page,
+    pageCount: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+    nextCursor: last && rows.length > PAGE_SIZE ? cursorFor(filters.sort, last) : null,
+  };
 }
 
 /** Home page: highest-rated courts with enough reviews (ISR 60 s). */
@@ -312,6 +356,19 @@ export async function getTopVenueSlugs(limit = 10) {
     select v.slug from venues v join courts c on c.venue_id = v.id
     where v.status = 'approved' group by v.id order by count(*) desc limit ${limit}`);
   return rows.map((r) => r.slug);
+}
+
+/** Court ids for generateStaticParams: the most reviewed courts. */
+export async function getPopularCourtIds(limit = 20) {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("courts");
+  const rows = await db.execute<{ id: number }>(sql`
+    select c.id::int as "id" from courts c
+    join venues v on v.id = c.venue_id and v.status = 'approved'
+    join reviews r on r.court_id = c.id
+    where c.status = 'published' group by c.id order by count(*) desc, c.id limit ${limit}`);
+  return rows.map((r) => r.id);
 }
 
 // ------------------------------------------------------------ SEO

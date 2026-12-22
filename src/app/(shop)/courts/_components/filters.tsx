@@ -103,14 +103,15 @@ export function CourtFiltersForm({
   );
 }
 
-export function Pagination({ filters, pageCount }: { filters: CourtFilters; pageCount: number }) {
+/** Next uses the keyset cursor; Previous is a numbered page (the browser's Back button also works). */
+export function Pagination({ filters, pageCount, nextCursor }: { filters: CourtFilters; pageCount: number; nextCursor: string | null }) {
   if (pageCount <= 1) return null;
   const { page } = filters;
   const link = "rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:border-brand";
   return (
     <nav aria-label="Pagination" className="flex items-center justify-center gap-3">
       {page > 1 ? (
-        <Link href={courtsUrl({ ...filters, page: page - 1 })} className={link} rel="prev">
+        <Link href={courtsUrl({ ...filters, page: page - 1, after: null })} className={link} rel="prev">
           ← Previous
         </Link>
       ) : (
@@ -121,8 +122,8 @@ export function Pagination({ filters, pageCount }: { filters: CourtFilters; page
       <span className="text-sm text-zinc-600">
         Page {page} of {pageCount}
       </span>
-      {page < pageCount ? (
-        <Link href={courtsUrl({ ...filters, page: page + 1 })} className={link} rel="next">
+      {nextCursor ? (
+        <Link href={courtsUrl({ ...filters, page: page + 1, after: nextCursor })} className={link} rel="next">
           Next →
         </Link>
       ) : (

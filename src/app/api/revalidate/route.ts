@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { revalidateTag } from "next/cache";
 import type { NextRequest } from "next/server";
+import { withLogging } from "@/lib/log";
 
 /**
  * POST /api/revalidate   { "tag": "court:42" }
@@ -21,7 +22,7 @@ function authorised(request: NextRequest) {
   return timingSafeEqual(Buffer.from(given), Buffer.from(secret));
 }
 
-export async function POST(request: NextRequest) {
+export const POST = withLogging("/api/revalidate", async (request: NextRequest) => {
   if (!authorised(request)) {
     return Response.json({ error: "Unauthorised" }, { status: 401 });
   }
@@ -32,4 +33,4 @@ export async function POST(request: NextRequest) {
   }
   revalidateTag(tag, "max");
   return Response.json({ revalidated: tag, at: new Date().toISOString() });
-}
+});

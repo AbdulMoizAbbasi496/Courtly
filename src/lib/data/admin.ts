@@ -63,3 +63,21 @@ export async function getReports() {
   ]);
   return { bySport: [...bySport], byCity: [...byCity], topVenues: [...topVenues] };
 }
+
+/** Moderation: published listings matching a search, and the latest reviews. */
+export async function getModerationQueue(q: string) {
+  const like = `%${q.replace(/[%_\\]/g, "\\$&")}%`;
+  const [listings, reviews] = await Promise.all([
+    db.execute<{ id: number; title: string; venue: string; city: string }>(sql`
+      select c.id::int as "id", c.title, v.name as venue, city.name as city
+      from courts c join venues v on v.id = c.venue_id
+      join locations l on l.id = c.location_id join locations city on city.id = l.parent_id
+      where c.status = 'published' and (c.title || ' ' || v.name) ilike ${like}
+      order by c.created_at desc nulls last, c.id limit 10`),
+    db.execute<{ id: number; courtId: number; rating: number; body: string; author: string; title: string; createdAt: string }>(sql`
+      select r.id::int as "id", r.court_id::int as "courtId", r.rating, r.body, u.name as author, c.title, r.created_at::text as "createdAt"
+      from reviews r join users u on u.id = r.user_id join courts c on c.id = r.court_id
+      order by r.created_at desc, r.id desc limit 15`),
+  ]);
+  return { listings: [...listings], reviews: [...reviews] };
+}
